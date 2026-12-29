@@ -1,0 +1,14 @@
+{
+  "id": "w01",
+  "seed": 270402,
+  "intervalSeconds": 10,
+  "threads": 5,
+  "initialTurns": 200,
+  "requiredTicks": [
+    180,
+    720,
+    1440
+  ],
+  "maxGapSeconds": 45,
+  "stopOnMismatch": true
+}
