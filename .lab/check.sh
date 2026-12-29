@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-  echo "Fetch pinned tree 998aa3a79f7d7411ab90c8673becd89c92abe9dc"
+  echo "Fetch pinned tree 2fd922c1d6fb6b8aa29948d4062b959b3951a669"
   export GIT_TERMINAL_PROMPT=0
-  git -c credential.helper= -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=45 fetch --quiet --no-tags --depth=1 https://github.com/hujizhou35-cmd/codex-host.git 998aa3a79f7d7411ab90c8673becd89c92abe9dc
-  test "$(git rev-parse FETCH_HEAD)" = "998aa3a79f7d7411ab90c8673becd89c92abe9dc"
+  git -c credential.helper= -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=45 fetch --quiet --no-tags --depth=1 https://github.com/BytePioneer-AI/codex-host.git 2fd922c1d6fb6b8aa29948d4062b959b3951a669
+  test "$(git rev-parse FETCH_HEAD)" = "2fd922c1d6fb6b8aa29948d4062b959b3951a669"
   git diff --exit-code HEAD FETCH_HEAD -- package-lock.json ':(glob)**/package.json' package.json .node-version scripts/apply-dependency-patches.mjs patches/
   git config core.longpaths true
   git restore --source=FETCH_HEAD --staged --worktree -- . ':(exclude).lab' ':(exclude).github'
@@ -12,13 +12,33 @@ set -euo pipefail
   printf '%s\n' "$PWD" > .lab/snapshot-dir
     test "$(git hash-object package-lock.json)" = "ed8520c191c29f298ed8081a1c0053cc4ba31741" && echo "Verified ed8520c191c29f298ed8081a1c0053cc4ba31741 package-lock.json" || exit 1
     test "$(git hash-object scripts/apply-dependency-patches.mjs)" = "f6517a2e1f1f930ec475f3236ec0211b0bb345d8" && echo "Verified f6517a2e1f1f930ec475f3236ec0211b0bb345d8 scripts/apply-dependency-patches.mjs" || exit 1
-    test "$(git hash-object packages/host-runtime/src/external-thread-queue.ts)" = "c660272a430bf0c0cb6b22fc6454246cb3b0c104" && echo "Verified c660272a430bf0c0cb6b22fc6454246cb3b0c104 packages/host-runtime/src/external-thread-queue.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/src/external-thread-queue-store.ts)" = "efb0afa28b81df9fb91ad45e76289b801738a7b7" && echo "Verified efb0afa28b81df9fb91ad45e76289b801738a7b7 packages/host-runtime/src/external-thread-queue-store.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/src/external-turn-steering.ts)" = "0c4db5600d9ddb3143812c9514ee93d33db34aab" && echo "Verified 0c4db5600d9ddb3143812c9514ee93d33db34aab packages/host-runtime/src/external-turn-steering.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/src/app-server-host.ts)" = "627c742cf69b3ce51997e79055b647401a243f8c" && echo "Verified 627c742cf69b3ce51997e79055b647401a243f8c packages/host-runtime/src/app-server-host.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/test/external-thread-queue-persistence.test.ts)" = "8a2296ea2c14b54177a32d0cc412a6c83b5fabc8" && echo "Verified 8a2296ea2c14b54177a32d0cc412a6c83b5fabc8 packages/host-runtime/test/external-thread-queue-persistence.test.ts" || exit 1
-    test "$(git hash-object docs/architecture/external-thread-queue.md)" = "89642024eb8a5c83028b6be8c76461dd652baa55" && echo "Verified 89642024eb8a5c83028b6be8c76461dd652baa55 docs/architecture/external-thread-queue.md" || exit 1
-    test "$(git hash-object packages/host-runtime/test/external-turn-steering.test.ts)" = "249e169370cc5da66ee9164adb32b6f8b65b5fd3" && echo "Verified 249e169370cc5da66ee9164adb32b6f8b65b5fd3 packages/host-runtime/test/external-turn-steering.test.ts" || exit 1
+    test "$(git hash-object crates/launcher/src/host_service_tests.rs)" = "d7d4760f8df53eb85bfe1f361a9485b96bc907da" && echo "Verified d7d4760f8df53eb85bfe1f361a9485b96bc907da crates/launcher/src/host_service_tests.rs" || exit 1
+    test "$(git hash-object crates/launcher/src/host_service.rs)" = "309de456e21118bb917a7da1d7bdcfb78f9fe8ec" && echo "Verified 309de456e21118bb917a7da1d7bdcfb78f9fe8ec crates/launcher/src/host_service.rs" || exit 1
+    test "$(git hash-object crates/launcher/src/main.rs)" = "6040f53a815e396716235755ca1a69c5534fc910" && echo "Verified 6040f53a815e396716235755ca1a69c5534fc910 crates/launcher/src/main.rs" || exit 1
+    test "$(git hash-object rust-toolchain.toml)" = "3caff2a7c8054117b0c69401d38fbb47ba2241a2" && echo "Verified 3caff2a7c8054117b0c69401d38fbb47ba2241a2 rust-toolchain.toml" || exit 1
+    test "$(git hash-object crates/launcher/build.rs)" = "a2aedfb051d769a7ef6a70f4051cc4d4e4acdcc2" && echo "Verified a2aedfb051d769a7ef6a70f4051cc4d4e4acdcc2 crates/launcher/build.rs" || exit 1
+  snapshot="$PWD"
+  lab="$PWD/.lab"
+  (
+    cd "$snapshot"
+    rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy --no-self-update
+    rustc --version --verbose
+    rustc --version | grep -q '^rustc 1\.97\.1 '
+    target=$(rustc -vV | sed -n 's/^host: //p')
+    case "$target" in
+      x86_64-pc-windows-msvc|x86_64-unknown-linux-gnu) ;;
+      *) echo "Unexpected platform"; exit 1;;
+    esac
+    tool=$(rustup which rustc)
+    if [[ "$RUNNER_OS" == Windows ]]; then
+      tool=$(cygpath -u "$tool")
+      export CARGO_HOME="$(cygpath -w "$lab/cargo-home")"
+    else
+      export CARGO_HOME="$lab/cargo-home"
+    fi
+    dirname "$tool" > "$lab/bin-dir"
+    cargo fetch --locked --target "$target" --quiet
+  )
 if [[ "$RUNNER_OS" == Linux ]]; then
   # No external network (even for child programs) while building or testing.
   exec sudo unshare --net -- bash -c 'set -eu; ip link set lo up; exec setpriv --reuid="$1" --regid="$2" --clear-groups env -i PATH="$3" HOME="$4" TMPDIR="$4" CI=true RUNNER_OS=Linux bash .lab/offline.sh' lab "$(id -u)" "$(id -g)" "$PATH" "$(mktemp -d)"
