@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect,it,vi } from "vitest";
 import { ExternalThreadQueue } from "../src/external-thread-queue.js";
 import { FileExternalThreadQueueStore } from "../src/external-thread-queue-store.js";
-import { createFixture,closeFixture,stopFixture,startPiThread,startPiTurn } from "./lab-host-fixture.js";
+import { createFixture,closeFixture,stopFixture,startPiThread,startPiTurn,writeRequest } from "./lab-host-fixture.js";
 import { FakeHarnessAdapter } from "@codexhost/harness-adapter/testing";
 import { harnessIdSchema } from "@codexhost/shared-contracts";
 
@@ -41,7 +41,7 @@ it.each(["steady","restart","interrupted delivery"] as const)("persistent %s",as
   console.log("QUEUE",mode,{duplicate,acceptedConflict});
   expect([duplicate,acceptedConflict]).toEqual([0,0]);
 },45000);
-it("resubmitting an unacknowledged queue entry through two real Host instances",async()=>{
+it.each(Array.from({length:10},(_,i)=>i))("resubmitting an unacknowledged queue entry through two real Host instances #%i",async()=>{
   const first=createFixture();
   const threadId=await startPiThread(first);
   await startPiTurn(first,threadId);
@@ -50,7 +50,10 @@ it("resubmitting an unacknowledged queue entry through two real Host instances",
   const id=original.result.queuedSubmission.id;
   const duplicate:any=await first.host.handleClientRequest("thread/queue/add",req);
   expect(duplicate.result.queuedSubmission.id).toBe(id);
+  expect((await first.host.handleClientRequest("thread/queue/list",{threadId}) as any).result.data.map((v:any)=>v.id)).toEqual([id]);
   await closeFixture(first);
+  const saved=await new FileExternalThreadQueueStore(first.mappingStoreDirectory).loadAll();
+  expect(saved.some(r=>r.threadId===threadId && r.items.length===1 && r.items[0].id===id)).toBe(true);
   const adapter = new FakeHarnessAdapter(harnessIdSchema.parse("pi"));
   adapter.readSnapshot = vi.fn(async () => ({ ok:true as const, value:{turns:[]} }));
   const fixture=createFixture({
@@ -60,12 +63,34 @@ it("resubmitting an unacknowledged queue entry through two real Host instances",
   try{
     await fixture.ready;
     const list=async()=> (await fixture.host.handleClientRequest("thread/queue/list",{threadId}) as any).result.data;
-    const before=await list();
+    // The fixture's ready signal means the app server has spawned. Startup recovery
+    // runs later. Exercise the real desktop path which only starts after it finishes.
+    writeRequest(fixture.desktopInput,{id:103,method:"thread/queue/list",params:{threadId}});
+    const loaded=await fixture.collector.waitFor(m=>m.id===103,5000);
+    expect(loaded).not.toHaveProperty("error");
+    const before=(loaded.result as any).data;
     expect(before.map((v:any)=>v.id)).toEqual([id]);
-    const replay:any=await fixture.host.handleClientRequest("thread/queue/add",req);
+    writeRequest(fixture.desktopInput,{id:104,method:"thread/queue/add",params:req});
+    const replay:any=await fixture.collector.waitFor(m=>m.id===104,5000);
+    expect(replay).not.toHaveProperty("error");
     const after=await list();
     console.log("HOST replay before/after",before.length,after.length,"stable receipt",replay.result?.queuedSubmission?.id===id);
+    expect(fixture.collector.messages.filter(m=>m.method==="turn/started")).toEqual([]);
     expect(replay.result.queuedSubmission.id).toBe(id);
     expect(after.map((v:any)=>v.id)).toEqual([id]);
   }finally{await stopFixture(fixture)}
+});
+
+it("pending even after eviction; presentation conflicts still fail and IDs are thread-local",()=>{
+  const queue=new ExternalThreadQueue();
+  const first=queue.add("one",text("pending"),"msg",text("original"));
+  for(let i=0;i<256;i++)queue.add("noise-"+i,text("irrelevant"),"id-"+i);
+  const independent=queue.add("two",text("different"),"msg");
+  expect(independent.id).not.toBe(first.id);
+  const retry=queue.add("one",text("pending"),"msg",text("original"));
+  console.log("EVICT",queue.snapshot("one").items.length,"items, original ID",retry.id===first.id);
+  expect(retry.id).toBe(first.id);
+  expect(()=>queue.add("one",text("pending"),"msg",text("wrong"))).toThrow("different input");
+  retry.input[0].text="outside mutation";
+  expect(queue.head("one")?.input[0].text).toBe("pending");
 });
