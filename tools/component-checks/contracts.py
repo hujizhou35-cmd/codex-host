@@ -1,10 +1,10 @@
 """Locked builds only, no package publication or application startup."""
 import hashlib,json,os,sys,time,tempfile,subprocess,platform,pathlib,shutil
 from pathlib import Path
-plan=json.loads(Path("tools/component-checks/requests/compatible07.json").read_bytes())
+plan=json.loads(Path("tools/component-checks/requests/compatible08.json").read_bytes())
 base=plan["source"]
 kind="js"
-assert base=="d5a11211cdd90be5ae08b8c52f22a4ced0b6cdbd"
+assert base=="33e5191b84fe432949bcc33fc4fed18527ae44f8"
 assert os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and os.environ.get("GITHUB_REPOSITORY")=="hujizhou35-cmd/codex-host"
 work=Path("product").resolve()
 out=Path("report")
@@ -62,6 +62,7 @@ finally:
 
 assert not (work/"packages/host-runtime/dist/plugins").exists()
 run("plugin-files",["node","scripts/release/harness-plugins.mjs","--output","packages/host-runtime/dist/plugins"])
+assert run("config",["git","rev-parse","HEAD:tests/vitest.config.js"])==plan["config"]
 paths=plan["files"]
 assert all((work/k).is_file() and k.endswith(".test.ts") for k in paths)
 node=shutil.which("node")
@@ -76,20 +77,61 @@ def sandbox():
              XDG_CONFIG_HOME=str(home/"xdg"),XDG_CACHE_HOME=str(home/"cache"),PATH=str(home/"empty"),TZ="UTC")
     return home,e
 home,e=sandbox()
-import re
 e.update(PATH=env["PATH"],PATHEXT=env.get("PATHEXT",""),GIT_TERMINAL_PROMPT="0",GIT_CONFIG_NOSYSTEM="1",GIT_CONFIG_GLOBAL=str(home/"gitconfig"),OFFLINE_ALERT=str(home/"outside"))
 if windows:e.update(ComSpec=env["ComSpec"])
 e["ELECTRON_OVERRIDE_DIST_PATH"]=str(home/"empty")
 (home/"gitconfig").write_text("[core]\n  longpaths = true\n",encoding="utf-8")
 shutil.copyfile("tools/component-checks/loopback-only.mjs",work/"loopback-only.mjs")
 e.update(NODE_OPTIONS="--import="+(work/"loopback-only.mjs").as_uri())
+import re
+
+assert run("discovery",["git","rev-parse","HEAD:packages/harness-plugin-files/src/discovery.ts"])==plan["discovery"]
+assert run("cache",["git","rev-parse","HEAD:packages/host-runtime/src/harness-probe-cache.ts"])==plan["cache"]
+assert not (work/"inspect-discovery.mjs").exists()
+shutil.copyfile("tools/component-checks/inspect-discovery.mjs",work/"inspect-discovery.mjs")
+probes=[]
+for index in range(-1,12):
+    h,clean=sandbox()
+    clean.update(NODE_OPTIONS=e["NODE_OPTIONS"],OFFLINE_ALERT=str(h/"outside"))
+    cmd=[node,"--permission","--allow-fs-read="+str(work),"--allow-fs-read="+str(h),"--allow-fs-write="+str(h),"inspect-discovery.mjs",str(index)]
+    q=subprocess.run(cmd,env=clean,cwd=work,capture_output=True,timeout=18)
+    assert not (h/"outside").exists(),"network guard"
+    if q.returncode:
+        err=q.stderr.decode("utf8","ignore")
+        print("SAMPLE_REFUSED",json.dumps(dict(index=index,codes=re.findall(r"\b(?:ERR_[A-Z_]+|SyntaxError|TypeError|EACCES|ENOENT|AssertionError|ReferenceError)\b",err)[:5],lines=re.findall(r"inspect-discovery\.mjs:\d+",err)[:4])))
+        break
+    row=json.loads(next(v for v in q.stdout.decode().splitlines() if v.startswith("DISCOVERY_SAMPLE ")).split(" ",1)[1])
+    print("DISCOVERY_SAMPLE",json.dumps(row,separators=(",",":")),flush=True)
+    probes.append(row)
+(out/"catalog.json").write_text(json.dumps(probes))
+report=tmp/"result.json"
+args=[node,"node_modules/vitest/vitest.mjs","run","--config","tests/vitest.config.js","--maxWorkers=1","--no-file-parallelism","--reporter=json","--outputFile="+str(report),*paths]
+p=subprocess.run(args,env=e,cwd=work,capture_output=True,timeout=510)
+assert not (home/"outside").exists(),"network guard"
+assert report.is_file(),"missing report"
+s=json.loads(report.read_bytes())
+sets={}
+for item in s["testResults"]:
+    name=Path(item["name"]).resolve().relative_to(work).as_posix()
+    assert name in paths and name not in sets
+    tests=item["assertionResults"]
+    print("DISCOVERED",json.dumps(dict(file=name,n=len(tests),rc=item["status"],testHash=hashlib.sha256(json.dumps(sorted(t["fullName"] for t in tests)).encode()).hexdigest())),flush=True)
+    sets[name]=dict(total=len(tests),passed=sum(t["status"]=="passed" for t in tests),failed=sum(t["status"]=="failed" for t in tests),status=item["status"],source=sha(work/name))
+    if not tests:
+        print("EMPTY_SUITE",json.dumps(dict(file=name,diagnostic=hashlib.sha256(str(item.get("message","")).encode()).hexdigest())),flush=True)
+    if sets[name]["failed"]:
+        for i,t in enumerate(tests):
+            if t["status"]=="failed":print("CASE_FAILURE",name,i,hashlib.sha256(t["fullName"].encode()).hexdigest())
+success=(p.returncode==0 and s["success"] and set(sets)==set(paths) and all(q["total"]>0 and q["passed"]==q["total"] for q in sets.values()))
+summary=dict(revision=base,system=platform.system(),versions=[results["node"],"11.8.0"],sources=sets,total=sum(t["total"] for t in sets.values()),success=success)
+print("SUITES",json.dumps(summary,separators=(",",":")),flush=True)
+(out/"result.json").write_text(json.dumps(summary),encoding="utf8")
 def network_check(phase):
     flag=home/"outside"
     if flag.exists():
         tags=[s for s in flag.read_text(encoding="utf8").splitlines() if s in ("path","host","connect","bind","listen","fetch","other")]
         print("GUARD",json.dumps(dict(phase=phase,tags=tags[:8])),flush=True)
         raise RuntimeError("network guard")
-assert windows
 assert not (work/"test-source.mjs").exists()
 shutil.copyfile("tools/component-checks/test-source.mjs",work/"test-source.mjs")
 extra={}
@@ -121,5 +163,5 @@ for spec in plan["suites"]:
         row["lines"]=re.findall(r"(?i)\b[\w\-\.]{1,45}\.(?:ts|tsx|js|mjs):\d+(?::\d+)?",diag)[:4]
     print("PACKAGE_SUITE",json.dumps(row,separators=(",",":")),flush=True)
 (out/"session-checks.json").write_text(json.dumps(extra),encoding="utf8")
-assert [r['counts'].get('tests') for r in extra.values()]==[9,13]
-assert len(extra)==len(plan["suites"]) and all(r["ok"] for r in extra.values())
+assert len(probes)==13 and len(set(r["digest"] for r in probes))==1
+assert success and len(extra)==len(plan["suites"]) and all(r["ok"] for r in extra.values())

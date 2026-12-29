@@ -1,26 +1,25 @@
-name: Read-only list layout checks
+name: Catalog and session checks
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/desktop02.json']
+    paths: ['tools/component-checks/requests/compatible08.json']
 permissions:
   contents: read
 concurrency:
-  group: component-read-only-viewport-02-20261229
+  group: component-contracts-08-20261229
   cancel-in-progress: false
 jobs:
   check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(web): verify bounded scrolling and session changes with synthetic rows'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): validate initial history, links, catalogs and synthetic discovery'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ (matrix.os == 'windows-2025' && matrix.turns == 1500) && 145 || 23 }}
+    timeout-minutes: 19
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 2
       matrix:
         os: [windows-2025, ubuntu-24.04]
-        turns: [500, 1500]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BytePioneer-AI/codex-host
-          ref: d5a11211cdd90be5ae08b8c52f22a4ced0b6cdbd
+          ref: 33e5191b84fe432949bcc33fc4fed18527ae44f8
           path: product
           persist-credentials: false
           show-progress: false
@@ -40,17 +39,17 @@ jobs:
         with:
           node-version: '22.22.0'
           package-manager-cache: false
-      - name: Check the original read-only virtualizer with deterministic local rows
+      - name: Check session contracts and local discovery in empty profiles
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/desktop02.json
+          file=tools/component-checks/requests/compatible08.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
-          python -I -u tools/component-checks/viewports.py ${{ matrix.turns }}
+          python -I -u tools/component-checks/contracts.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: rows-${{ matrix.os }}-${{ matrix.turns }}
+          name: contracts-${{ matrix.os }}
           path: report/
           retention-days: 5
           if-no-files-found: error
