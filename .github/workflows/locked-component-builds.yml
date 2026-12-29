@@ -1,25 +1,30 @@
-name: Queue and projection checks
+name: Storage revision checks
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/compatible09.json']
+    paths: ['tools/component-checks/requests/storage02.json']
 permissions:
   contents: read
 concurrency:
-  group: component-contracts-09-20261229
+  group: component-storage-02-20261229
   cancel-in-progress: false
 jobs:
   check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): check queue, history and renderer state transitions'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(storage): verify revision and round trip costs across history sizes'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 19
+    timeout-minutes: ${{ matrix.minutes }}
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
-        os: [windows-2025, ubuntu-24.04]
+        include:
+          - {os: windows-2025, source: '258f5c804ff9f31ddce4daa9cfd39ce809f6725d', fixed: true, minutes: 268}
+          - {os: ubuntu-24.04, source: '258f5c804ff9f31ddce4daa9cfd39ce809f6725d', fixed: false, minutes: 22}
+          - {os: windows-2025, source: 'd81c68ac25dd5a271563887824222437d86d224c', fixed: false, minutes: 22}
+    env:
+      SOURCE_SHA: ${{ matrix.source }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -31,7 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BytePioneer-AI/codex-host
-          ref: 33e5191b84fe432949bcc33fc4fed18527ae44f8
+          ref: ${{ matrix.source }}
           path: product
           persist-credentials: false
           show-progress: false
@@ -39,17 +44,30 @@ jobs:
         with:
           node-version: '22.22.0'
           package-manager-cache: false
-      - name: Check isolated storage and queue contracts
+      - name: Compile and check append and revision semantics
+        working-directory: product
         shell: bash
+        timeout-minutes: 16
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/compatible09.json
-          test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
-          python -I -u tools/component-checks/contracts.py
+          node ../tools/component-checks/revision-driver.mjs plan
+          node ../tools/component-checks/revision-driver.mjs build
+          node ../tools/component-checks/revision-driver.mjs measure
+      - name: Check repeated revision integrity at fixed size
+        if: matrix.fixed
+        working-directory: product
+        timeout-minutes: 247
+        run: node ../tools/component-checks/revision-driver.mjs run
+      - name: Verify the series and reopened mapping
+        if: always() && matrix.fixed
+        working-directory: product
+        env:
+          PREVIOUS: ${{ job.status }}
+        run: node ../tools/component-checks/revision-driver.mjs seal
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: contracts-${{ matrix.os }}
-          path: report/
+          name: storage-${{ matrix.os }}-${{ matrix.source }}
+          path: measurements/*.json
           retention-days: 5
           if-no-files-found: error
