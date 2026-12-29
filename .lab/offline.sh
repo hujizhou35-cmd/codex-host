@@ -8,59 +8,43 @@ vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.j
 h=packages/host-runtime/test
 
 export NO_COLOR=1
-p=packages/mapping-store/src/mapping-store.ts
-t=packages/mapping-store/test/group-rooms.test.ts
-b=tools/file-size-baseline.json
-cp .lab/group-fsync.ts "$h/lab-group-fsync.test.ts"
-node .lab/split-writes.mjs msGroupTest
-build_store() {
-  node node_modules/typescript/bin/tsc -b packages/mapping-store packages/host-runtime
-}
+(echo 'import {FileExternalThreadQueueStore} from "../src/external-thread-queue-store.js";'; sed '/const host = new AppServerHost({/a\    queuePersistence: new FileExternalThreadQueueStore(mappingStoreDirectory),' "$h/app-server-host-fixture.ts") >"$h/lab-host-fixture.ts"
+cp .lab/restart.ts "$h/lab-restart.test.ts"
+
+p=packages/host-runtime/src/external-thread-queue.ts
+t=packages/host-runtime/test/external-thread-queue-persistence.test.ts
+node .lab/queue-change.mjs persist
 red() {
-  test "$(git hash-object "$p")" = "5fc3295ba70ad74b70bdde02254ab27ec64352fa"
-  if grep -q DELEGATION_WRITES packages/mapping-store/dist/mapping-store.js; then echo "Unexpected build";exit 1;fi
-  if vtest "$t" -t "completes a delegation while a group memory write is pending" >"$HOME/red-case.txt" 2>&1; then echo 'expected queue dependency';exit 1;fi
-  tail -34 "$HOME/red-case.txt"
-  grep -Fq 'running' "$HOME/red-case.txt"
-  grep -Fq 'completed' "$HOME/red-case.txt"
-  if vtest "$h/lab-group-fsync.test.ts" >"$HOME/red.txt" 2>&1; then echo "Expected blocked group";exit 1;fi
-  grep -F 'POST ' "$HOME/red.txt"
-  tail -12 "$HOME/red.txt"
-  grep -Fq '2 failed | 4 passed' "$HOME/red.txt"
-  test "$(grep -c 'release 0,0,0,0,0,0,0,0,0,0' "$HOME/red.txt")" = 2
-  test "$(grep -c 'release 5,5,5,5,5,5,5,5,5,5' "$HOME/red.txt")" = 4
+  test "$(git hash-object "$h/external-thread-queue.test.ts")" = "cfa539ff36bcd8d6e1ce496c9cb0352bd04d9e82"
+  test "$(git hash-object "$p")" = "5a164da37963edddcd1ab306176784d22ba7ef27"
+  if vtest "$h/lab-restart.test.ts" "$t" >"$HOME/red-queue.txt" 2>&1; then echo 'wanted pending replay failures'; exit 1; fi
+  sed -i -E 's/\x1b\[[0-9;]*m//g' "$HOME/red-queue.txt"
+  grep -E 'PROBE |QUEUE |HOST replay |EVICT |AssertionError|^ FAIL|^ *Tests |also failed|Error:' "$HOME/red-queue.txt" | head -65
+  tail -26 "$HOME/red-queue.txt"
+  ! grep -Fq ENOTEMPTY "$HOME/red-queue.txt" || exit 1
+  grep -Fq "QUEUE steady { duplicate: 0, acceptedConflict: 0 }" "$HOME/red-queue.txt"
+  grep -Fq "QUEUE restart { duplicate: 10, acceptedConflict: 10 }" "$HOME/red-queue.txt"
+  grep -Fq "QUEUE interrupted delivery { duplicate: 10, acceptedConflict: 10 }" "$HOME/red-queue.txt"
+  grep -Fq "16 failed | 4 passed" "$HOME/red-queue.txt"
+  grep -Fq "FAIL  $t" "$HOME/red-queue.txt"
+  test "$(grep -Fc 'HOST replay before/after 1 2 stable receipt false' "$HOME/red-queue.txt")" = 10
 }
-echo "STORE original"
+echo "RESTART before"
 red
-echo "STORE patched"
-node .lab/split-writes.mjs mapStore baselines
-git hash-object "$p" "$t" "$b"
-if ! node node_modules/prettier/bin/prettier.cjs --check "$p" "$t" "$b"; then
-  for path in "$p" "$t" "$b"; do node node_modules/prettier/bin/prettier.cjs "$path" | diff -u "$path" - | head -80 || true; done
+echo "RESTART patched"
+node .lab/queue-change.mjs equeue
+git hash-object "$p" "$t"
+if ! node node_modules/prettier/bin/prettier.cjs --check "$p" "$t"; then
+  node node_modules/prettier/bin/prettier.cjs "$p" | diff -u "$p" - || true
   exit 1
 fi
-build_store
-grep -q DELEGATION_WRITES packages/mapping-store/dist/mapping-store.js
+node node_modules/typescript/bin/tsc -b packages/host-runtime
 node node_modules/eslint/bin/eslint.js "$p"
-# Inspect and report upstream size violations separately from this change.
-if ! node tools/check-file-size.mjs --update >"$HOME/size.txt" 2>&1; then
-  cat "$HOME/size.txt"
-  grep -Fq 'packages/web-server/src/ch-sessions.ts: 5282 lines exceeds baselined limit of 5277 lines (+5)' "$HOME/size.txt"
-  test "$(grep -Fc 'lines exceeds' "$HOME/size.txt")" = 1
-  grep -Fq 'Updated tools/file-size-baseline.json' "$HOME/size.txt"
-fi
-node -p 'require("./tools/file-size-baseline.json").files["packages/mapping-store/src/mapping-store.ts"]'
-test "$(node -p 'require("./tools/file-size-baseline.json").files["packages/mapping-store/src/mapping-store.ts"]')" = 3058
-node -e 'const fs=require("node:fs"); const path="tools/file-size-baseline.json"; const src=require("child_process").execFileSync("git",["show","HEAD:"+path],{encoding:"utf8"}); fs.writeFileSync(path,src.replace("mapping-store.ts\": 3071", "mapping-store.ts\": 3058"));'
-test "$(git hash-object "$b")" = "91294768f59377449de6793ca4437c806e122a29"
-vtest "$t" "$h/lab-group-fsync.test.ts" -t "after a terminal|completes a delegation"
-echo "STORE rollback only the functional change"
-node .lab/split-writes.mjs -mapStore
-build_store
+vtest "$h/lab-restart.test.ts" "$t" "$h/external-thread-queue.test.ts"
+echo "RESTART source change removed"
+node .lab/queue-change.mjs -equeue
 red
-echo "STORE restored, storage and Host regressions"
-node .lab/split-writes.mjs mapStore
-build_store
-git hash-object "$p" "$t" "$b"
-grep -q DELEGATION_WRITES packages/mapping-store/dist/mapping-store.js
-node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=2 --reporter=default packages/mapping-store/test "$h/lab-group-fsync.test.ts" "$h/app-server-host.delegation-steering.test.ts" "$h/app-server-host.headless-delegation.test.ts" "$h/app-server-host.thread-tree.test.ts" "$h/desktop-request-queue.test.ts"
+echo "RESTART restored and related checks"
+node .lab/queue-change.mjs equeue
+git hash-object "$p" "$t"
+vtest "$h/lab-restart.test.ts" "$t" "$h/external-thread-queue.test.ts" "$h/app-server-host.external-queue.test.ts" "$h/app-server-host.queue-admission.test.ts" "$h/update-recovery-runner.test.ts"
