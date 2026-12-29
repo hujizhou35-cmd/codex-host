@@ -4,38 +4,40 @@ export CODEX_HOME="$HOME/.codex" CODEXHOST_DATA_DIR="$HOME/.codexhost" CI=true
 mkdir -p "$CODEX_HOME" "$CODEXHOST_DATA_DIR"
 node -v
 export NO_COLOR=1
-lab="$(mktemp -d)"
-cp .lab/*.{mjs,ts,sh} "$lab/"
+lab="$PWD/.lab"
 cd "$(cat .lab/snapshot-dir)"
-
 mkdir -p .lab
-
-test -z "$(ip route show default)"
-cp "$lab/retained.mjs" "$lab/availability-load.mjs" "$lab/native-visibility.mjs" .lab/
-node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
-vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=1 --reporter=verbose "$@"; }
-h=packages/host-runtime/test
-
-node node_modules/typescript/bin/tsc -b packages/renderer-extension
-e=packages/renderer-extension/test
-bad=0
-measure() {
-  local key="$1"
-  shift
-  echo "::group::$key"
-  local status=0
-  "$@" || status=$?
-  echo "SCENARIO $key $status"
-  echo '::endgroup::'
-  if [[ "$status" != 0 ]]; then bad=1; fi
+export PATH="$(cat "$lab/bin-dir"):$PATH" CARGO_NET_OFFLINE=true CARGO_TERM_COLOR=never
+if [[ "$RUNNER_OS" == Windows ]]; then
+  export CARGO_HOME="$(cygpath -w "$lab/cargo-home")"
+  export TEMP="$HOME" TMP="$HOME"
+else
+  export CARGO_HOME="$lab/cargo-home"
+  test -z "$(ip route show default)"
+fi
+rustc -V
+cargo -V
+command -v rustc
+rust_tests() {
+  cargo test --locked --offline --package codexhost-launcher --bin codexhost --no-run --message-format=json-render-diagnostics > "$lab/compiled.jsonl"
+  bin=$(node --input-type=module -e 'import fs from "node:fs";const outputs=fs.readFileSync(0,"utf8").trim().split(/\r?\n/).map(JSON.parse).filter(x=>x.reason==="compiler-artifact"&&x.profile?.test&&x.target.name==="codexhost"&&x.executable); if(outputs.length!==1)throw Error("Expected one launcher test executable");console.log(outputs[0].executable)' < "$lab/compiled.jsonl")
+  if [[ "$RUNNER_OS" == Windows ]]; then
+    export LAB_TEST_EXE="$bin"
+    pwsh -NoProfile -Command '$ErrorActionPreference="Stop"; $f=Get-Item -LiteralPath $env:LAB_TEST_EXE; if ($f.Name -notmatch "^codexhost-[0-9a-f]+\.exe$" -or $f.Directory.Name -ne "deps") {throw "Unexpected test path"}; New-NetFirewallRule -DisplayName "No test network" -Direction Outbound -Action Block -Program $f.FullName -Profile Any | Out-Null'
+    bin=$(cygpath -u "$bin")
+  fi
+  "$bin" --list | grep -E '(classif|launch_preferences|running_desktop|running_codex|launcher_is_current|windows_launch_attempt|windows_direct_is|reclassif|pref.*cli|startup_state|unmanaged_desktop|cli_help)' || true
 }
-measure render node .lab/native-visibility.mjs inspect
-measure availability node .lab/availability-load.mjs
-measure lists node --expose-gc .lab/retained.mjs inspect 10
-measure renderer vtest "$e/renderer-binding-probe.test.ts" "$e/renderer-binding-probe-host-catalog.test.ts" "$e/renderer-native-fit-wrapper.test.ts" "$e/agent-selection-state.test.ts"
-measure catalog vtest "$h/availability-cache.test.ts" "$h/shared-thread-bridge-list.test.ts" "$h/thread-list-aggregator.test.ts" "$h/external-thread-list.test.ts"
-measure web-service vtest apps/web-ui/packages/client/ui-model-selection/test/catalog.test.ts
-echo "Runner Chrome and fonts for isolated screenshot feasibility"
-command -v google-chrome && google-chrome --version
-fc-list :lang=zh family | head -4 || true
-exit "$bad"
+node "$lab/guard.mjs" lmain lhelp lpref lconsole
+paths=(crates/launcher/src/main.rs crates/launcher/src/cli_help.rs crates/launcher/src/launch_preferences.rs docs/operations/codexhost-console.md)
+cp crates/launcher/src/launch_preferences.rs "$lab/preformat.rs"
+rustfmt --edition 2024 --config skip_children=true "${paths[@]:0:3}"
+git diff --stat
+diff -U2 "$lab/preformat.rs" crates/launcher/src/launch_preferences.rs || true
+echo CANDIDATE48
+git hash-object "${paths[@]}"
+rust_tests
+"$bin" launch_preferences:: cli_help:: default_desktop_routes_follow_preferences_and_available_entrypoints classifies_only_the_three_startup_states recorded_launcher_requires_an_inspectable_matching_executable windows_launch_attempt_state_preserves_store_identity_and_bounds_fallbacks windows_direct_is_opt_in_and_cannot_choose_a_portable_installation --test-threads=1
+cargo clippy --locked --offline --package codexhost-launcher --bin codexhost -- -D warnings
+
+node tools/check-file-size.mjs
