@@ -13,7 +13,8 @@ defaults:
     shell: bash
 jobs:
   check:
-    if: github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'test(checks): ')
+    if: >-
+      github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'test(checks): ')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
