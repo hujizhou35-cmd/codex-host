@@ -1,0 +1,15 @@
+{
+  "source": "d5a11211cdd90be5ae08b8c52f22a4ced0b6cdbd",
+  "id": "compatible01",
+  "root": "3ee5ad05bf5b16005e288820f99da309a823634c",
+  "shell": "2a894b021e84bf2119b3ce4e53d4ff3c8c348963",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "files": [
+    "packages/host-runtime/test/thread-handoff.test.ts",
+    "packages/host-runtime/test/host-extension-summary.test.ts",
+    "packages/renderer-extension/test/console/annual-report.test.ts",
+    "packages/renderer-extension/test/settings/accounts-group-disclosure.test.ts",
+    "packages/renderer-extension/test/web-usage-statistics-source.test.ts"
+  ],
+  "scope": "Use unmodified upstream tests, synthetic data and fake connections. Require all named suites to complete without skipped cases."
+}
