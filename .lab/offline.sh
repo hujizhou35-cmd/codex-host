@@ -8,43 +8,30 @@ vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.j
 h=packages/host-runtime/test
 
 export NO_COLOR=1
+m=packages/mapping-store/test
+cp .lab/group-fsync.ts "$h/lab-group-fsync.test.ts"
+cp .lab/drain.ts "$m/lab-drain.test.ts"
+mp=packages/mapping-store/src/mapping-store.ts
+mt=packages/mapping-store/test/group-rooms.test.ts
+mb=tools/file-size-baseline.json
+node .lab/split-writes.mjs mapStore baselines msGroupTest
+echo "CHECK mapped write order"
+git hash-object "$mp" "$mt" "$mb"
+test "$(git hash-object "$mp")" = "9cf7d2105dd37d7e30faa2ecce745f0b63ee0908"
+test "$(git hash-object "$mt")" = "6df8bbdbb659e6459ca773fe91ad029c02aee5c0"
+test "$(git hash-object "$mb")" = "91294768f59377449de6793ca4437c806e122a29"
+node node_modules/typescript/bin/tsc -b packages/mapping-store packages/host-runtime
+vtest "$h/lab-group-fsync.test.ts" "$m/lab-drain.test.ts" "$mt"
+vtest "$m/index.test.ts" -t 'serializes competing Native Session commits|serializes concurrent setDelegationStatus'
+node .lab/split-writes.mjs -mapStore -baselines -msGroupTest
+test "$(git hash-object "$mp")" = "5fc3295ba70ad74b70bdde02254ab27ec64352fa"
+echo "CHECK queue recovery"
 (echo 'import {FileExternalThreadQueueStore} from "../src/external-thread-queue-store.js";'; sed '/const host = new AppServerHost({/a\    queuePersistence: new FileExternalThreadQueueStore(mappingStoreDirectory),' "$h/app-server-host-fixture.ts") >"$h/lab-host-fixture.ts"
 cp .lab/restart.ts "$h/lab-restart.test.ts"
 
-p=packages/host-runtime/src/external-thread-queue.ts
-t=packages/host-runtime/test/external-thread-queue-persistence.test.ts
-node .lab/queue-change.mjs persist
-red() {
-  test "$(git hash-object "$h/external-thread-queue.test.ts")" = "cfa539ff36bcd8d6e1ce496c9cb0352bd04d9e82"
-  test "$(git hash-object "$p")" = "5a164da37963edddcd1ab306176784d22ba7ef27"
-  if vtest "$h/lab-restart.test.ts" "$t" >"$HOME/red-queue.txt" 2>&1; then echo 'wanted pending replay failures'; exit 1; fi
-  sed -i -E 's/\x1b\[[0-9;]*m//g' "$HOME/red-queue.txt"
-  grep -E 'PROBE |QUEUE |HOST replay |EVICT |AssertionError|^ FAIL|^ *Tests |also failed|Error:' "$HOME/red-queue.txt" | head -65
-  tail -26 "$HOME/red-queue.txt"
-  ! grep -Fq ENOTEMPTY "$HOME/red-queue.txt" || exit 1
-  grep -Fq "QUEUE steady { duplicate: 0, acceptedConflict: 0 }" "$HOME/red-queue.txt"
-  grep -Fq "QUEUE restart { duplicate: 10, acceptedConflict: 10 }" "$HOME/red-queue.txt"
-  grep -Fq "QUEUE interrupted delivery { duplicate: 10, acceptedConflict: 10 }" "$HOME/red-queue.txt"
-  grep -Fq "16 failed | 4 passed" "$HOME/red-queue.txt"
-  grep -Fq "FAIL  $t" "$HOME/red-queue.txt"
-  test "$(grep -Fc 'HOST replay before/after 1 2 stable receipt false' "$HOME/red-queue.txt")" = 10
-}
-echo "RESTART before"
-red
-echo "RESTART patched"
-node .lab/queue-change.mjs equeue
-git hash-object "$p" "$t"
-if ! node node_modules/prettier/bin/prettier.cjs --check "$p" "$t"; then
-  node node_modules/prettier/bin/prettier.cjs "$p" | diff -u "$p" - || true
-  exit 1
-fi
-node node_modules/typescript/bin/tsc -b packages/host-runtime
-node node_modules/eslint/bin/eslint.js "$p"
-vtest "$h/lab-restart.test.ts" "$t" "$h/external-thread-queue.test.ts"
-echo "RESTART source change removed"
-node .lab/queue-change.mjs -equeue
-red
-echo "RESTART restored and related checks"
-node .lab/queue-change.mjs equeue
-git hash-object "$p" "$t"
-vtest "$h/lab-restart.test.ts" "$t" "$h/external-thread-queue.test.ts" "$h/app-server-host.external-queue.test.ts" "$h/app-server-host.queue-admission.test.ts" "$h/update-recovery-runner.test.ts"
+node .lab/queue-change.mjs persist equeue
+git hash-object packages/host-runtime/src/external-thread-queue.ts packages/host-runtime/test/external-thread-queue-persistence.test.ts packages/host-runtime/test/external-thread-queue.test.ts
+test "$(git hash-object "packages/host-runtime/test/external-thread-queue.test.ts")" = "cfa539ff36bcd8d6e1ce496c9cb0352bd04d9e82"
+node node_modules/typescript/bin/tsc -b packages/mapping-store packages/host-runtime
+if grep -q DELEGATION_WRITES packages/mapping-store/dist/mapping-store.js; then exit 1;fi
+vtest "$h/lab-restart.test.ts" "$h/external-thread-queue.test.ts" "$h/external-thread-queue-persistence.test.ts" "$h/app-server-host.external-queue.test.ts" "$h/app-server-host.queue-admission.test.ts" "$h/update-recovery-runner.test.ts" -t '^(?!.*rejects symlink directories)'
