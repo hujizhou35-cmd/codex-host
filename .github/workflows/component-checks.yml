@@ -1,0 +1,84 @@
+name: Component checks
+on:
+  push:
+    branches: ['bench/component-audit-20261229-a']
+    paths: ['tools/component-checks/request.json']
+permissions:
+  contents: read
+concurrency:
+  group: component-checks-a-20261229
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+jobs:
+  check:
+    if: github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'test(checks): ')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          show-progress: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.22.0'
+          package-manager-cache: false
+      - name: Validate input
+        run: node tools/component-checks/control.mjs plan
+      - name: Compile locked workspace targets
+        run: node tools/component-checks/control.mjs build
+      - name: Check persistence with synthetic records
+        run: node tools/component-checks/control.mjs test
+      - name: Exercise error reporting
+        id: sample
+        if: runner.os == 'Linux' && success()
+        continue-on-error: true
+        run: node -e "console.log('intentional fixture rejection');process.exit(23)"
+      - name: Validate report
+        if: always()
+        env:
+          SAMPLE: ${{ steps.sample.outcome }}
+          PREVIOUS: ${{ job.status }}
+        run: node tools/component-checks/control.mjs seal
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: check-${{ matrix.os }}
+          path: reports/*.json
+          if-no-files-found: error
+          retention-days: 7
+  collect:
+    needs: check
+    if: always() && needs.check.result != 'skipped' && github.run_attempt == 1 && github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          show-progress: false
+          sparse-checkout: tools/component-checks
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: received
+          pattern: check-*
+      - name: Inspect all receipts, including unsuccessful jobs
+        if: always()
+        env:
+          PREVIOUS: ${{ needs.check.result }}
+        run: node tools/component-checks/control.mjs collect
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: receipt
+          path: summary.json
+          if-no-files-found: error
+          retention-days: 7
