@@ -1,30 +1,25 @@
-name: Locked component builds
+name: Published package integrity
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/builds.json']
+    paths: ['tools/component-checks/requests/assets04.json']
 permissions:
   contents: read
 concurrency:
-  group: component-builds-js-20261229
+  group: package-containers-20261229
   cancel-in-progress: false
 jobs:
-  build:
+  inspect:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'test(builds): ')
-    runs-on: ${{ matrix.os }}
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(builds): verify public package digests and archive headers'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 6
       matrix:
-        source: ['59e1825777b667fdde9ad5e72e0d0b82ae32bfa3','258f5c804ff9f31ddce4daa9cfd39ce809f6725d']
-        os: [windows-2025, ubuntu-24.04]
-        kind: [js]
-        exclude:
-          - source: '59e1825777b667fdde9ad5e72e0d0b82ae32bfa3'
-            os: ubuntu-24.04
-    timeout-minutes: 38
+        item: ['0660-androidapk', '0660-linux', '0660-windows', '0670-androidapk', '0670-linux', '0670-windows']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -33,51 +28,37 @@ jobs:
           fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: /tools/component-checks/
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: BytePioneer-AI/codex-host
-          ref: ${{ matrix.source }}
-          path: product
-          persist-credentials: false
-          show-progress: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        if: matrix.kind == 'js'
-        with:
-          node-version: '22.22.0'
-          package-manager-cache: false
-      - name: Compile from a locked clean checkout
+      - name: Check release data without running binaries
         shell: bash
-        env:
-          SOURCE: ${{ matrix.source }}
-          KIND: ${{ matrix.kind }}
         run: |
-          set -eu
-          test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- tools/component-checks/requests/build03.json)" = tools/component-checks/requests/build03.json
-          cmp tools/component-checks/builds.json tools/component-checks/requests/build03.json
-          python -I -u tools/component-checks/build.py "$SOURCE" "$KIND"
+          set -euo pipefail
+          file=tools/component-checks/requests/assets04.json
+          test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
+          env -i PATH=/usr/bin:/bin LANG=C.UTF-8 python3 -I -u tools/component-checks/containers.py '${{ matrix.item }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: info-${{ matrix.os }}-${{ matrix.source }}-${{ matrix.kind }}
-          path: build-info/*.json
+          name: record-${{ matrix.item }}
+          path: release-info/record.json
+          retention-days: 5
           if-no-files-found: error
-          retention-days: 7
   summary:
-    if: always() && needs.build.result != 'skipped' && github.run_attempt == 1
-    needs: build
+    if: always() && needs.inspect.result != 'skipped' && github.run_attempt == 1
+    needs: inspect
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 4
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: reports
-          pattern: info-*
+          pattern: record-*
       - if: always()
         run: |
           python3 -I - <<'PY'
           import json,pathlib
-          rows=[json.loads(p.read_text()) for p in pathlib.Path('reports').glob("*/report.json")]
-          print("Received",len(rows),"of 3")
-          for r in rows: print(r["key"],r["success"],r["kind"],r["source"])
-          assert len({r["key"] for r in rows})==3 and all(r["success"] for r in rows)
+          rows=[json.loads(p.read_bytes()) for p in pathlib.Path("reports").glob("*/record.json")]
+          required=set(["0660-androidapk","0660-linux","0660-windows","0670-androidapk","0670-linux","0670-windows"])
+          received={r["key"] for r in rows if r["checked"]}
+          print("MISSING",sorted(required-received))
+          assert received==required and len(rows)==len(required)
           PY

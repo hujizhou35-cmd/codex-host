@@ -1,0 +1,44 @@
+{
+  "id": "assets04",
+  "items": {
+    "0660-androidapk": {
+      "tag": "v0.66.0",
+      "file": "codexhost-0.66.0-android.apk",
+      "sha256": "023f50719ff6955e2e54e9c7aac275ab689443ea8faabdc05cd45b9f2b4ed656",
+      "size": 10492113
+    },
+    "0660-linux": {
+      "tag": "v0.66.0",
+      "file": "codexhost-0.66.0-linux-x64.tar.gz",
+      "sha256": "a4cda93eaeab2bb66a1436b5e82666be76cb9c7915f5f33f9e7cce101f991593",
+      "size": 86456833
+    },
+    "0660-windows": {
+      "tag": "v0.66.0",
+      "file": "codexhost-0.66.0-windows-x64.exe",
+      "sha256": "61e81e0845ee2dc56d57703d72213a976bb76a047629767c62275bcac3530c53",
+      "size": 169687810
+    },
+    "0670-androidapk": {
+      "tag": "v0.67.0",
+      "file": "codexhost-0.67.0-android.apk",
+      "sha256": "5a38a7de1f7bdfe29fc6ed6aa1ba89d18035c31ae1c699b73214f3cc8fa56f0e",
+      "size": 10492841
+    },
+    "0670-linux": {
+      "tag": "v0.67.0",
+      "file": "codexhost-0.67.0-linux-x64.tar.gz",
+      "sha256": "92dd642463dbb271e1c2d4d85fac043444afaf74329353b42777328b517b177d",
+      "size": 93136607
+    },
+    "0670-windows": {
+      "tag": "v0.67.0",
+      "file": "codexhost-0.67.0-windows-x64.exe",
+      "sha256": "b6ce6fd18acc5d0f7d868661007b0ed1a26f425dd3a686b29e71bfaa6379072a",
+      "size": 175735745
+    }
+  },
+  "scope": "Read-only package integrity on official release assets. No installation or execution. Sizes of regular entries exclude directories and links.",
+  "maxAttempts": 3,
+  "maxParallel": 6
+}
