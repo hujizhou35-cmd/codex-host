@@ -8,7 +8,7 @@ import {spawnOfficialAppServerConnection} from "../src/official-app-server-conne
 const ids=Array.from({length:5},(_,i)=>"019421e9-0a00-7000-8000-00000000000"+(i+1));
 const start="2025-01-05T12-00-00";
 function home(){
-  const root=mkdtempSync(path.join(tmpdir(),"offline-rollouts-"));
+  const root=mkdtempSync(path.join(process.env.HOME!,"offline-rollouts-"));
   const dir=path.join(root,"sessions","2025","01","05");
   mkdirSync(dir,{recursive:true});
   writeFileSync(path.join(root,"config.toml"),'model_provider = "offline"\ncheck_for_update_on_startup = false\n[model_providers.offline]\nname = "Offline"\nbase_url = "http://127.0.0.1:1/v1"\nwire_api = "responses"\n[analytics]\nenabled = false\n');
@@ -19,7 +19,7 @@ function home(){
     for(let t=1;t<=3;t++){
       const timestamp="2025-01-05T12:00:0"+t+"Z", text="fixture-"+id.slice(-2)+"-marker-"+t;
       rows.push({timestamp,type:"response_item",payload:{type:"message",role:"user",content:[{type:"input_text",text}]}});
-      rows.push({timestamp,type:"event_msg",payload:{type:"user_message",message:text,kind:"plain"}});
+      rows.push({timestamp,type:"event_msg",payload:{type:"user_message",message:text,text_elements:[],local_images:[]}});
     }
     writeFileSync(path.join(dir,"rollout-"+start+"-"+id+".jsonl"),rows.map((r,i)=>JSON.stringify({...r,ordinal:i})).join("\n")+"\n");
   }
@@ -81,6 +81,7 @@ it.each(["direct","host","host","direct"])("real offline app server %s",async mo
       expect(content).toContain("fixture-"+id.slice(-2)+"-marker-3");
     };
     await Promise.all(ids.map(read));
+    console.log("REAL",mode,"five histories matched");
     hold=ids[0];
     const first=read(hold);void first.catch(()=>{});
     await Promise.race([ready.promise,first.then(()=>{throw Error("missed gate")})]);
@@ -92,6 +93,7 @@ it.each(["direct","host","host","direct"])("real offline app server %s",async mo
     for(const method of ["thread/turns/list","thread/items/list"]){
       const r=await rpc(method,{threadId:ids[2],limit:1});
       expect(r.data.length).toBe(1);
+      expect(r.nextCursor).toBeTruthy();
       const r2=await rpc(method,{threadId:ids[2],limit:1,cursor:r.nextCursor});
       expect(r2.data.length).toBe(1);
       expect(r2.data[0].id).not.toBe(r.data[0].id);
