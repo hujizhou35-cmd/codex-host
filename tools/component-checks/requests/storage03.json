@@ -1,0 +1,24 @@
+{
+  "id": "storage03",
+  "sources": [
+    "258f5c804ff9f31ddce4daa9cfd39ce809f6725d"
+  ],
+  "fixed": {
+    "os": "win32",
+    "source": "258f5c804ff9f31ddce4daa9cfd39ce809f6725d",
+    "initial": 440,
+    "seed": 270402,
+    "periodMs": 10000,
+    "steps": 1440,
+    "checkpoints": [
+      180,
+      720,
+      1440
+    ],
+    "mode": "Repeat the last committed mapping while verifying each revision and the full contents. Same process required. Stop if a gap reaches 45 seconds or a step reaches 30 seconds. No new entries."
+  },
+  "limitMinutes": 265,
+  "expectedMinutes": 244,
+  "criteria": "Run the original local storage API using the exact returned record. All revisions advance once per update and all deep reads match. Record checkpoints at 30,120,240 minutes, stop immediately on any error, receipt required after reopen.",
+  "warmup": "Read every created thread, verify all mapped records, replay one returned item per thread, then verify each one before starting."
+}
