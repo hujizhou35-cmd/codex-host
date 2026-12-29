@@ -11,8 +11,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'hujizhou35-cmd/codex-host' && (startsWith(github.event.head_commit.message, 'lab-linux: ') || startsWith(github.event.head_commit.message, 'lab-windows: '))
-    runs-on: ${{ startsWith(github.event.head_commit.message, 'lab-windows: ') && 'windows-2025' || 'ubuntu-24.04' }}
+    if: >-
+      github.repository == 'hujizhou35-cmd/codex-host' && (startsWith(github.event.head_commit.message, 'lab-linux: ') || startsWith(github.event.head_commit.message, 'lab-windows: '))
+    runs-on: >-
+      ${{ startsWith(github.event.head_commit.message, 'lab-windows: ') && 'windows-2025' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
