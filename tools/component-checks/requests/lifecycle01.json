@@ -1,0 +1,55 @@
+{
+  "source": "258f5c804ff9f31ddce4daa9cfd39ce809f6725d",
+  "node": "22.22.0",
+  "id": "lifecycle01",
+  "seed": 49235,
+  "reps": 12,
+  "sets": {
+    "poll": [
+      "poll",
+      "request",
+      "scope"
+    ],
+    "paths": [
+      "paths",
+      "grammar"
+    ],
+    "folders": [
+      "folders"
+    ]
+  },
+  "modules": {
+    "poll": [
+      "packages/renderer-extension/src/settings/update-status-poll.ts",
+      "408cc821bfbd1f4ca762683b2057f551ee9c2269",
+      "b226305026a36709e1e9cc721c97e0fcb73f1b7160f150335ee35e2817ba3382"
+    ],
+    "request": [
+      "packages/renderer-extension/src/settings/update-request.ts",
+      "79a77bf335b8fc4f1ddc0225f7587125077b1163",
+      "f90d28aad89ad48eaaab59ed37c21296709b8cfbad11d3cd2fff947ca38d8836"
+    ],
+    "scope": [
+      "packages/renderer-extension/src/settings/core.ts",
+      "86f3e8a07ea14bea3c00bbbb561507bbf0496edf",
+      "a9f6db160432dd87f44cb1227da6c152532a42e7a95424a072cc4b46c512dcce"
+    ],
+    "folders": [
+      "packages/host-runtime/src/project-inventory.ts",
+      "bf8256acff71f4c71d861c9ff0936a05bf6f1162",
+      "4fc8cbe37fff51185151e0b552bc423d01e01960adafc950c189267c49ce68e4"
+    ],
+    "paths": [
+      "packages/web-server/src/workspace-file-search.ts",
+      "3113bf19dadfa7da399220722037a870a61e2def",
+      "86702886e0259e9d782239f64ff25d38eea39ebb3b9e567df65b34aec7451588"
+    ],
+    "grammar": [
+      "apps/web-ui/packages/context/file-reference/src/grammar.ts",
+      "6db2cb5e72f5fb6db96d50ea189b106e753f64c9",
+      "cdf0cd3826d4c94d4ce24e577760a27e14d2006f6f0c174af6a0ed4c7355574d"
+    ]
+  },
+  "purpose": "Test settings status callbacks in real time and synthetic file discovery. No external services, app sessions, or credentials. Local import specifiers only. Scope class extracted verbatim to avoid unrelated icon dependencies.",
+  "rules": "One warm up pair and twelve alternating pairs per OS. All checks must pass. CPU is process time, not machine utilization. No cached build."
+}
