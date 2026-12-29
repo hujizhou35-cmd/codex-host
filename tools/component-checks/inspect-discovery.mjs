@@ -15,11 +15,17 @@ for(const id of ids){
  await fs.writeFile(path.join(p,'manifest.json'),JSON.stringify({manifestVersion:1,id,name:'Example '+id,version:'1.0.0',adapterApiVersion:1,entry:'index.mjs'}),{flag:'wx'});
 }
 const files=[],open=fs.open;
-fs.open=async function(p,...a){if(String(p).startsWith(root))files.push(path.basename(p));return open.call(this,p,...a)};
+fs.open=async function(p,...a){if(path.relative(root,String(p)).split(path.sep)[0]!=='..')files.push(path.basename(p));return open.call(this,p,...a)};
 syncBuiltinESMExports();
 const {discoverHarnessPlugins}=await import('./packages/harness-plugin-files/dist/discovery.js');
 const {HarnessProbeCache}=await import('./packages/host-runtime/dist/harness-probe-cache.js');
 const warn=[],clock=()=>performance.now();
+if(rep===-1){
+ const tests=[['root',()=>fs.realpath(root)],['list',()=>fs.readdir(root,{withFileTypes:true})],['config',()=>fs.realpath(path.join(root,'enabled.json'))],['file',()=>fs.realpath(path.join(root,ids[0],'manifest.json'))],['meta',()=>fs.stat(path.join(root,'enabled.json'))],['read',async()=>{const h=await open(path.join(root,'enabled.json'),'r');try{await h.stat();await h.readFile()}finally{await h.close()}}]];
+ const sample={};
+ for(const [k,fn] of tests){try{await fn();sample[k]='ok'}catch(err){sample[k]=/^[A-Z_]+$/.test(err.code)?err.code:'unavailable'}}
+ console.log('FIXTURE_CHECK '+JSON.stringify(sample));
+}
 const start=clock(),first=await discoverHarnessPlugins([root,root],k=>warn.push(k)),t1=clock();
 const check=r=>{
  assert.deepEqual(r.plugins.map(x=>x.manifest.id).sort(),ids);
@@ -27,6 +33,7 @@ const check=r=>{
  assert.deepEqual(r.plugins.filter(x=>x.enabled).map(x=>x.manifest.id).sort(),ids.slice(0,2));
  assert.equal(warn.length,0)
 };
+if(rep===-1)console.log('FIXTURE_COUNT '+JSON.stringify({found:first.plugins.length,enabled:first.enabledIds.size,opens:files.length,warnings:warn.length,configuration:warn.filter(k=>k==='invalidConfiguration').length,roots:warn.filter(k=>k==='invalidRoot').length,manifests:warn.filter(k=>k==='invalidManifest').length}));
 check(first);
 const f=files.slice();files.length=0;
 const t2=clock(),second=await discoverHarnessPlugins([root],k=>warn.push(k)),t3=clock();

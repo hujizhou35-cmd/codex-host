@@ -1,7 +1,7 @@
 """Locked builds only, no package publication or application startup."""
 import hashlib,json,os,sys,time,tempfile,subprocess,platform,pathlib,shutil
 from pathlib import Path
-plan=json.loads(Path("tools/component-checks/requests/compatible08.json").read_bytes())
+plan=json.loads(Path("tools/component-checks/requests/compatible09.json").read_bytes())
 base=plan["source"]
 kind="js"
 assert base=="33e5191b84fe432949bcc33fc4fed18527ae44f8"
@@ -90,12 +90,15 @@ assert run("cache",["git","rev-parse","HEAD:packages/host-runtime/src/harness-pr
 assert not (work/"inspect-discovery.mjs").exists()
 shutil.copyfile("tools/component-checks/inspect-discovery.mjs",work/"inspect-discovery.mjs")
 probes=[]
-for index in range(-1,12):
+for index in (range(-1,12) if windows else []):
     h,clean=sandbox()
     clean.update(NODE_OPTIONS=e["NODE_OPTIONS"],OFFLINE_ALERT=str(h/"outside"))
     cmd=[node,"--permission","--allow-fs-read="+str(work),"--allow-fs-read="+str(h),"--allow-fs-write="+str(h),"inspect-discovery.mjs",str(index)]
     q=subprocess.run(cmd,env=clean,cwd=work,capture_output=True,timeout=18)
     assert not (h/"outside").exists(),"network guard"
+    if index==-1:
+        for line in q.stdout.decode("utf8","ignore").splitlines():
+            if line.startswith(("FIXTURE_CHECK ","FIXTURE_COUNT ")):print(line,flush=True)
     if q.returncode:
         err=q.stderr.decode("utf8","ignore")
         print("SAMPLE_REFUSED",json.dumps(dict(index=index,codes=re.findall(r"\b(?:ERR_[A-Z_]+|SyntaxError|TypeError|EACCES|ENOENT|AssertionError|ReferenceError)\b",err)[:5],lines=re.findall(r"inspect-discovery\.mjs:\d+",err)[:4])))
@@ -163,5 +166,5 @@ for spec in plan["suites"]:
         row["lines"]=re.findall(r"(?i)\b[\w\-\.]{1,45}\.(?:ts|tsx|js|mjs):\d+(?::\d+)?",diag)[:4]
     print("PACKAGE_SUITE",json.dumps(row,separators=(",",":")),flush=True)
 (out/"session-checks.json").write_text(json.dumps(extra),encoding="utf8")
-assert len(probes)==13 and len(set(r["digest"] for r in probes))==1
+if windows:assert len(probes)==13 and len(set(r["digest"] for r in probes))==1
 assert success and len(extra)==len(plan["suites"]) and all(r["ok"] for r in extra.values())

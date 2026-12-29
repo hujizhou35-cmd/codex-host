@@ -1,0 +1,37 @@
+{
+  "source": "33e5191b84fe432949bcc33fc4fed18527ae44f8",
+  "id": "compatible09",
+  "root": "3ee5ad05bf5b16005e288820f99da309a823634c",
+  "shell": "e71f16744a58213a585aa9d819bc0f4608520eb0",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "files": [
+    "packages/host-runtime/test/availability-cache.test.ts",
+    "packages/host-runtime/test/delegated-thread-activity.test.ts",
+    "packages/host-runtime/test/delegation-message-history.test.ts",
+    "packages/host-runtime/test/external-thread-history.test.ts",
+    "packages/host-runtime/test/usage-average-store.test.ts",
+    "packages/host-runtime/test/usage-measurements-store.test.ts",
+    "packages/mapping-store/test/lock-takeover.test.ts",
+    "packages/renderer-extension/test/renderer-composer-indicators.test.ts",
+    "packages/renderer-extension/test/renderer-composer-kind.test.ts",
+    "packages/renderer-extension/test/settings/cli-installation-cache.test.ts",
+    "packages/renderer-extension/test/settings/lazy-media-and-cache.test.ts",
+    "packages/renderer-extension/test/settings/settings-probe-cache.test.ts"
+  ],
+  "scope": "Original component contracts for queues, revisions, permission display, and storage. Repeat catalog discovery only on Windows after a fixture check. No application sessions.",
+  "suites": [
+    "packages/web-server/test/ch-control-queue.test.ts",
+    "packages/web-server/test/ch-follow-queue-race.test.ts",
+    "packages/web-server/test/ch-history-concurrency.test.ts",
+    "packages/web-server/test/ch-history-rebuild.test.ts",
+    "packages/web-server/test/ch-native-approvals.test.ts",
+    "packages/web-server/test/ch-queue-edit.test.ts",
+    "packages/web-server/test/ch-thread-history.test.ts",
+    "packages/web-server/test/native-heartbeat.test.ts"
+  ],
+  "platform": "Windows and Ubuntu",
+  "config": "43278b93f409a3439cbc11c5072e92679d09c6fe",
+  "discovery": "2859d9e26c031da9a99053dcf197bb8b159c9de9",
+  "cache": "abb45e8e8020d1cded1612111f02bbc61b169580",
+  "constraints": "All assertions required. Test data stay in disposable profiles. Preserve any failure and allow only numeric sample counters and error categories."
+}

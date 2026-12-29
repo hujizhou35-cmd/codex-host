@@ -1,18 +1,18 @@
-name: Catalog and session checks
+name: Queue and projection checks
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/compatible08.json']
+    paths: ['tools/component-checks/requests/compatible09.json']
 permissions:
   contents: read
 concurrency:
-  group: component-contracts-08-20261229
+  group: component-contracts-09-20261229
   cancel-in-progress: false
 jobs:
   check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): validate initial history, links, catalogs and synthetic discovery'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): check queue, history and renderer state transitions'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 19
     strategy:
@@ -39,11 +39,11 @@ jobs:
         with:
           node-version: '22.22.0'
           package-manager-cache: false
-      - name: Check session contracts and local discovery in empty profiles
+      - name: Check isolated storage and queue contracts
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/compatible08.json
+          file=tools/component-checks/requests/compatible09.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
           python -I -u tools/component-checks/contracts.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
