@@ -1,0 +1,41 @@
+import {strict as a} from "node:assert";
+import {setImmediate as tick,setTimeout as delay} from "node:timers/promises";
+import {SharedThreadBridge} from "../packages/host-runtime/dist/shared-thread-bridge.js";
+const arm=process.argv[2],fixed=['fixed','restored'].includes(arm);
+const collect=async()=>{for(let i=0;i<3;i++){await tick();global.gc()}};
+const run=async(i)=>{
+ let time=0,id=0,calls=0,strictCalls=0,emit;
+ const done=Promise.withResolvers(),pause=Promise.withResolvers();
+ const peer={async request(method,q){
+  if(method==='thread/list'){calls++;if(q.searchTerm==='slow'&&calls===1)return pause.promise}
+  else if(q?.searchTerm==='ordered')strictCalls++;else return {result:{}};
+  return {result:{data:[{id:String(++id),key:q.searchTerm}],nextCursor:null,complete:true}};
+ },subscribe:f=>{emit=f;return ()=>{}},close:()=>done.resolve(),closed:done.promise};
+ const x=new SharedThreadBridge({connect:async()=>peer,delegateCreates:true,diagnose:e=>{throw e},now:()=>time});
+ x.start(()=>{});
+ const old=x.list({searchTerm:'slow'});await tick();a.equal(calls,1);
+ const follower=x.list({searchTerm:'slow',cursor:'continued'});a.equal(calls,1);
+ time=5000;
+ const fresh=await x.list({searchTerm:'slow'});a.equal(calls,2);
+ pause.resolve({result:{data:[{id:'old'}],nextCursor:null}});
+ a.equal((await old)[0].id,'old');a.equal(await old,await follower);
+ a.equal(await x.list({searchTerm:'slow'}),fresh);
+ const strict=()=>x.list({searchTerm:'ordered'},{requireComplete:true});
+ const strictPage=()=>x.list({searchTerm:'ordered',cursor:'continued'},{requireComplete:true});
+ const one=await strict();
+ time=5500;const middle=await x.list({searchTerm:'b'});
+ time=6500;const two=await strict();a.notEqual(one,two);
+ time=10500;await x.list({searchTerm:'c'});a.equal(await strictPage(),two);a.equal(strictCalls,2);
+ a.notEqual(await x.list({searchTerm:'b'}),middle);
+ emit({method:"thread/name/updated",params:{}});a.notEqual(await strictPage(),two);
+ const weak=[];for(let k=0;k<5;k++)weak.push(new WeakRef(await x.list({searchTerm:'z'+i+k})));
+ return {weak,close:()=>x.close(),expire:()=>{time+=5001}};
+};
+const arr=await Promise.all(Array.from({length:10},(_,i)=>run(i)));
+const count=()=>arr.flatMap(x=>x.weak).filter(w=>w.deref()).length;
+await collect();a.equal(count(),50);for(let r of arr)r.expire();
+await delay(3320);await collect();const idle=count();
+for(let r of arr)r.close();
+await collect();a.equal(count(),0);
+console.log('CACHE_IDLE',arm,JSON.stringify({realWaitMs:3320,syntheticAdvanceMs:5001,bridges:10,prior:50,idle,closed:count(),late:10,strict:10}));
+a.equal(idle,fixed?0:50);
