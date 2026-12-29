@@ -93,16 +93,55 @@ it.each(Array.from({length:10},(_,i)=>i))("resubmitting an unacknowledged queue 
   }finally{await stopFixture(fixture)}
 });
 
-it("pending even after eviction; presentation conflicts still fail and IDs are thread-local",()=>{
-  const queue=new ExternalThreadQueue();
-  const first=queue.add("one",text("pending"),"msg",text("original"));
-  for(let i=0;i<256;i++)queue.add("noise-"+i,text("irrelevant"),"id-"+i);
-  const independent=queue.add("two",text("different"),"msg");
-  expect(independent.id).not.toBe(first.id);
-  const retry=queue.add("one",text("pending"),"msg",text("original"));
-  console.log("EVICT",queue.snapshot("one").items.length,"items, original ID",retry.id===first.id);
-  expect(retry.id).toBe(first.id);
-  expect(()=>queue.add("one",text("pending"),"msg",text("wrong"))).toThrow("different input");
-  retry.input[0].text="outside mutation";
-  expect(queue.head("one")?.input[0].text).toBe("pending");
+it("retains the existing bounded receipt lifetime after recovery",async()=>{
+  const dir=await mkdtemp(path.join(tmpdir(),"bounded-"));
+  try{
+    const a=new ExternalThreadQueue({persistence:new FileExternalThreadQueueStore(dir)});
+    const first=a.add("one",text("pending"),"msg",text("shown"));
+    await a.flush();
+    const records=await new FileExternalThreadQueueStore(dir).loadAll();
+    const b=new ExternalThreadQueue({persistence:{loadAll:async()=>records,save:()=>{},flush:async()=>{}}});
+    await b.loadFromPersistence({autoResume:false});
+    for(let n=0;n<255;n++)b.add("extra-"+n,text("later"),"client-"+n);
+    const retry=b.add("one",text("pending"),"msg",text("shown"));
+    expect(retry.id).toBe(first.id);
+    expect(()=>b.add("one",text("pending"),"msg",text("other"))).toThrow("different input");
+    retry.input[0].text="outside mutation";expect(b.head("one")?.input[0].text).toBe("pending");
+    b.add("extra-255",text("later"),"client-255");
+    const reused=b.add("one",text("pending"),"msg",text("shown"));
+    expect(reused.id).not.toBe(first.id);
+    expect(b.snapshot("one").items).toHaveLength(2);
+    expect(()=>b.takeSteered("one","msg",text("pending"))).toThrow("changed");
+    console.log("BOUND restored ID reused through 255, expires after 256, steering guarded");
+  }finally{await rm(dir,{recursive:true,force:true})}
+});
+it("refuses to choose between ambiguous recovered identities",async()=>{
+  const a=new ExternalThreadQueue();
+  a.add("one",text("pending"),"msg");
+  for(let n=0;n<256;n++)a.add("extra-"+n,text("later"),"client-"+n);
+  a.add("one",text("pending"),"msg");
+  const items=a.snapshot("one").items;
+  const b=new ExternalThreadQueue({persistence:{loadAll:async()=>[{version:1,threadId:"one",items,pausedReason:null}],save:()=>{},flush:async()=>{}}});
+  await b.loadFromPersistence({autoResume:false});
+  expect(()=>b.add("one",text("pending"),"msg")).toThrow("ambiguous");
+  expect(()=>b.takeSteered("one","msg",text("pending"))).toThrow("changed");
+  expect(b.snapshot("one").items).toEqual(items);
+  b.clear("one");
+  expect(b.add("one",text("new"),"msg").id).toBeTruthy();
+  console.log("AMBIGUOUS no guessed receipt or new entry; clear resets the identity");
+});
+it("keeps a recovered receipt through steering, edits and a later retry",async()=>{
+  const a=new ExternalThreadQueue();
+  const original=a.add("one",text("pending"),"m");
+  const b=new ExternalThreadQueue({persistence:{loadAll:async()=>[{version:1,threadId:"one",items:a.snapshot("one").items,pausedReason:null}],save:()=>{},flush:async()=>{}}});
+  await b.loadFromPersistence({autoResume:false});
+  b.update("one",original.id,text("edited"));
+  expect(()=>b.add("one",text("pending"),"m")).toThrow("different input");
+  const taken=b.takeSteered("one","m",text("edited"));
+  expect(taken).toBeTruthy();
+  expect(b.add("one",text("edited"),"m").id).toBe(original.id);
+  b.acceptSteered("one",taken!);
+  expect(b.add("one",text("edited"),"m").id).toBe(original.id);
+  expect(b.has("one")).toBe(false);
+  console.log("RESERVE restored receipt stays stable before and after acceptance");
 });
