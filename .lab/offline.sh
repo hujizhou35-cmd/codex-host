@@ -1,41 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export NO_COLOR=1
 export CODEX_HOME="$HOME/.codex" CODEXHOST_DATA_DIR="$HOME/.codexhost" CI=true
 mkdir -p "$CODEX_HOME" "$CODEXHOST_DATA_DIR"
 node -v
 node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
 vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=1 --reporter=verbose "$@"; }
 h=packages/host-runtime/test
-p=packages/host-runtime/src/codex-runtime/official-runtime-owner.ts
-t=packages/host-runtime/test/official-runtime-owner.test.ts
-node .lab/check-state.mjs
-node .lab/variants.mjs ownall
-red_case() {
-  test "$(git hash-object "$p")" = "18870d4eee0f9d09b130a01d81e53a2e9e1a5505"
-  if vtest "$t" -t 'does not complete a live Turn before a lightweight idle' >"$HOME/red-case.txt" 2>&1; then echo 'expected the targeted case to fail'; exit 1; fi
-  grep -F 'AssertionError' "$HOME/red-case.txt"
-  grep -F 'includeTurns' "$HOME/red-case.txt" || tail -30 "$HOME/red-case.txt"
-  if vtest "$h/lab-state.test.ts" >"$HOME/red.txt" 2>&1; then echo 'expected omitted read to fail'; exit 1; fi
-  sed -i -E 's/\x1b\[[0-9;]*m//g' "$HOME/red.txt"
-  tail -10 "$HOME/red.txt"
-  grep -F 'STATE ' "$HOME/red.txt"
-  grep -Fq 'notLoaded omitted { cleared: 10, completed: 10, blocked: 0 }' "$HOME/red.txt"
-  grep -Fq 'idle omitted { cleared: 10, completed: 10, blocked: 0 }' "$HOME/red.txt"
-  grep -Fq '2 failed | 5 passed' "$HOME/red.txt"
+e=packages/renderer-extension/test
+export NO_COLOR=1
+(echo 'import {FileExternalThreadQueueStore} from "../src/external-thread-queue-store.js";'; sed '/const host = new AppServerHost({/a\    queuePersistence: new FileExternalThreadQueueStore(mappingStoreDirectory),' "$h/app-server-host-fixture.ts") >"$h/lab-host-fixture.ts"
+cp .lab/restart.ts "$h/lab-restart.test.ts"
+
+node .lab/observations.mjs
+bad=0
+run_cases() {
+  echo "::group::$1"
+  local stage="$1"
+  shift
+  local result=0
+  node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=2 --reporter=default "$@" || result=$?
+  echo "STATUS $stage $result"
+  echo "::endgroup::"
+  if [ "$result" != 0 ]; then bad=1; fi
 }
-echo "OWNER original + regression"
-red_case
-echo "OWNER patched"
-node .lab/variants.mjs own
-git hash-object "$p" "$t"
-node node_modules/prettier/bin/prettier.cjs --check "$p" "$t"
-node node_modules/typescript/bin/tsc -b packages/host-runtime
-vtest "$h/lab-state.test.ts" "$t" -t 'does not complete a live Turn before a lightweight idle|state (idle|notLoaded)|two reads with no prior'
-echo "OWNER remove only source change"
-node .lab/variants.mjs -own
-red_case
-echo "OWNER restore + owner, client and lightweight read regressions"
-node .lab/variants.mjs own
-git hash-object "$p" "$t"
-vtest "$h/lab-state.test.ts" "$t" "$h/app-server-host.lightweight-delegation-reads.test.ts" "$h/lab-routing.test.ts" --silent=false
+run_cases controls "$e/renderer-binding-probe.test.ts" "$e/renderer-agent-picker.test.ts" "$e/renderer-native-fit-wrapper.test.ts" "$e/agent-selection-state.test.ts" "$e/draft-selection-order.test.ts"
+run_cases late-model "$e/renderer-binding-probe-host-catalog.test.ts" -t 'lab:|discards a model refresh|keeps stock Codex usable|reconciliation|invalidates and refreshes'
+run_cases restart "$h/update-recovery-runner.test.ts" "$h/external-thread-queue-persistence.test.ts" "$h/lab-restart.test.ts"
+run_cases native "$h/native-thread-idle-release.test.ts" -t 'prunes stale pending text'
+run_cases availability "$h/availability-cache.test.ts"
+run_cases reads "$h/shared-thread-bridge-list.test.ts" "$h/app-server-host.lightweight-delegation-reads.test.ts"
+exit "$bad"
