@@ -1,7 +1,7 @@
 """Locked builds only, no package publication or application startup."""
 import hashlib,json,os,sys,time,tempfile,subprocess,platform,pathlib,shutil
 from pathlib import Path
-plan=json.loads(Path("tools/component-checks/requests/compatible02.json").read_bytes())
+plan=json.loads(Path("tools/component-checks/requests/compatible03.json").read_bytes())
 base=plan["source"]
 kind="js"
 assert base=="d5a11211cdd90be5ae08b8c52f22a4ced0b6cdbd"
@@ -76,14 +76,32 @@ def sandbox():
              XDG_CONFIG_HOME=str(home/"xdg"),XDG_CACHE_HOME=str(home/"cache"),PATH=str(home/"empty"),TZ="UTC")
     return home,e
 home,e=sandbox()
+import re
 e.update(PATH=env["PATH"],PATHEXT=env.get("PATHEXT",""),GIT_TERMINAL_PROMPT="0",GIT_CONFIG_NOSYSTEM="1",GIT_CONFIG_GLOBAL=str(home/"gitconfig"),OFFLINE_ALERT=str(home/"outside"))
 if windows:e.update(ComSpec=env["ComSpec"])
 e["ELECTRON_OVERRIDE_DIST_PATH"]=str(home/"empty")
 (home/"gitconfig").write_text("[core]\n  longpaths = true\n",encoding="utf-8")
 shutil.copyfile("tools/component-checks/loopback-only.mjs",work/"loopback-only.mjs")
 e.update(NODE_OPTIONS="--import="+(work/"loopback-only.mjs").as_uri())
+extra={}
+for spec in plan["suites"]:
+    file=work/spec
+    assert file.is_file() and spec.endswith(".test.ts") and file.resolve().is_relative_to(work)
+    t=time.monotonic()
+    q=subprocess.run([node,"--import","tsx","--test","--test-concurrency=1","--test-reporter=tap",spec],env=e,cwd=work,capture_output=True,timeout=100)
+    assert not (home/"outside").exists(),"network guard"
+    stream=q.stdout.decode("utf-8","replace").replace("\r","")
+    counts={k:int(value) for k,value in re.findall(r"^# (tests|pass|fail|cancelled|skipped|todo) (\d+)$",stream,re.M)}
+    ok=(q.returncode==0 and counts.get("tests",0)>0 and counts.get("pass")==counts.get("tests") and all(counts.get(k)==0 for k in ("fail","cancelled","skipped","todo")))
+    row=dict(name=spec,source=sha(file),rc=q.returncode,counts=counts,ok=ok,totalMs=round((time.monotonic()-t)*1000))
+    extra[spec]=row
+    if not ok:
+        row["failedNumbers"]=re.findall(r"^not ok (\d+) ",stream,re.M)[:12]
+        row["diagnostic"]=re.findall(r"\b(?:ERR_[A-Z_]+|EACCES|ENOENT|EISDIR|ETIMEDOUT|TypeError|AssertionError|SyntaxError|Error|unhandledRejection)\b",stream+q.stderr.decode("utf8","ignore"))[:8]
+    print("PACKAGE_SUITE",json.dumps(row,separators=(",",":")),flush=True)
+(out/"session-checks.json").write_text(json.dumps(extra),encoding="utf8")
 report=tmp/"result.json"
-args=[node,"node_modules/vitest/vitest.mjs","run","--config","tests/vitest.config.js","--maxWorkers=1","--no-file-parallelism","--reporter=json","--outputFile="+str(report),*paths]
+args=[node,"node_modules/vitest/vitest.mjs","run","--config","apps/web-ui/packages/api/session-controller/vitest.config.ts","--maxWorkers=1","--no-file-parallelism","--reporter=json","--outputFile="+str(report),*paths]
 p=subprocess.run(args,env=e,cwd=work,capture_output=True,timeout=510)
 assert not (home/"outside").exists(),"network guard"
 assert report.is_file(),"missing report"
@@ -101,4 +119,4 @@ success=(p.returncode==0 and s["success"] and set(sets)==set(paths) and all(q["t
 summary=dict(revision=base,system=platform.system(),versions=[results["node"],"11.8.0"],sources=sets,total=sum(t["total"] for t in sets.values()),success=success)
 print("SUITES",json.dumps(summary,separators=(",",":")),flush=True)
 (out/"result.json").write_text(json.dumps(summary),encoding="utf8")
-assert success
+assert success and len(extra)==len(plan["suites"]) and all(r["ok"] for r in extra.values())
