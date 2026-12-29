@@ -1,0 +1,20 @@
+{
+  "id": "desktop05",
+  "root": "3ee5ad05bf5b16005e288820f99da309a823634c",
+  "shell": "e71f16744a58213a585aa9d819bc0f4608520eb0",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "modules": {
+    "apps/web-ui/packages/client/ui-model-selection/src/client/ModelSelect.tsx": "596d376132b703fe1d1a8e969e643087f1ebd5c533c7a76c807196480e65e053",
+    "apps/web-ui/packages/client/ui-model-selection/src/client/ModelSelect.module.css": "7105335dd2de35d283ed42353f2c8f9494cc956f78b9248e6299970eb3cb7537"
+  },
+  "scope": "Open and search the original component with two synthetic option counts in blank local tabs. All selections update only in-memory records.",
+  "seed": 87312,
+  "pairs": 12,
+  "sequence": "Alternate initial size per pair, fresh browser each time and same target within each pair. One warmup pair followed by twelve measured pairs per platform.",
+  "criteria": "Require inactive trigger while locked, complete ordered options, unique exact result, one local callback, menu dismissed, updated caption, intact scratch value and no subscribed observers after unmount. Report input-to-two-layout-sample times.",
+  "source": "d81c68ac25dd5a271563887824222437d86d224c",
+  "choices": [
+    8,
+    128
+  ]
+}
