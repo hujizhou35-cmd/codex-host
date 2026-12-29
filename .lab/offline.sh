@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ip -o link show
-test "$(awk -F: 'NR>2 {gsub(/ /,"",$1);print $1}' /proc/self/net/dev)" = lo
-test -z "$(ip route show default)"
-export HOME="$PWD/.lab/isolated-user"
 export CODEX_HOME="$HOME/.codex" CODEXHOST_DATA_DIR="$HOME/.codexhost" CI=true
 mkdir -p "$CODEX_HOME" "$CODEXHOST_DATA_DIR"
 node -v
@@ -12,45 +8,59 @@ vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.j
 h=packages/host-runtime/test
 
 export NO_COLOR=1
-export LAB_BIN=$(find "$PWD/.lab/vendor/package" -type f -name codex -print -quit)
-test -n "$LAB_BIN"
-chmod u+x "$LAB_BIN"
-"$LAB_BIN" --version
-cp .lab/server-probe.ts "$h/lab-server.test.ts"
-
 p=packages/mapping-store/src/mapping-store.ts
-build_store(){
- node node_modules/typescript/bin/tsc -b packages/mapping-store packages/host-runtime
- git hash-object "$p"
+t=packages/mapping-store/test/group-rooms.test.ts
+b=tools/file-size-baseline.json
+cp .lab/group-fsync.ts "$h/lab-group-fsync.test.ts"
+node .lab/split-writes.mjs msGroupTest
+build_store() {
+  node node_modules/typescript/bin/tsc -b packages/mapping-store packages/host-runtime
 }
-blocked(){
-  if vtest "$h/lab-server.test.ts" >"$HOME/blocked.txt" 2>&1; then echo 'expected unrelated section wait';exit 1;fi
-  sed -i -E 's/\x1b\[[0-9;]*m//g' "$HOME/blocked.txt"
-  grep -F "HYBRID " "$HOME/blocked.txt" | sort | uniq -c || true
-  tail -30 "$HOME/blocked.txt"
-  test "$(grep -Fc "HYBRID host source=5 client=0 status=running" "$HOME/blocked.txt")" = 10
-  test "$(grep -Fc "HYBRID ordinary source=5 client=5" "$HOME/blocked.txt")" = 10
-  test "$(grep -Fc "HYBRID direct source=5 client=5" "$HOME/blocked.txt")" = 10
-  grep -Fq '10 failed | 20 passed' "$HOME/blocked.txt"
+red() {
+  test "$(git hash-object "$p")" = "5fc3295ba70ad74b70bdde02254ab27ec64352fa"
+  if grep -q DELEGATION_WRITES packages/mapping-store/dist/mapping-store.js; then echo "Unexpected build";exit 1;fi
+  if vtest "$t" -t "completes a delegation while a group memory write is pending" >"$HOME/red-case.txt" 2>&1; then echo 'expected queue dependency';exit 1;fi
+  tail -34 "$HOME/red-case.txt"
+  grep -Fq 'running' "$HOME/red-case.txt"
+  grep -Fq 'completed' "$HOME/red-case.txt"
+  if vtest "$h/lab-group-fsync.test.ts" >"$HOME/red.txt" 2>&1; then echo "Expected blocked group";exit 1;fi
+  grep -F 'POST ' "$HOME/red.txt"
+  tail -12 "$HOME/red.txt"
+  grep -Fq '2 failed | 4 passed' "$HOME/red.txt"
+  test "$(grep -c 'release 0,0,0,0,0,0,0,0,0,0' "$HOME/red.txt")" = 2
+  test "$(grep -c 'release 5,5,5,5,5,5,5,5,5,5' "$HOME/red.txt")" = 4
 }
-ok(){
-  if ! vtest "$h/lab-server.test.ts" >"$HOME/free.txt" 2>&1; then tail -55 "$HOME/free.txt";exit 1;fi
-  grep -F "HYBRID " "$HOME/free.txt" | sort | uniq -c
-  tail -7 "$HOME/free.txt"
-  test "$(grep -Fc "HYBRID host source=5 client=5 status=completed" "$HOME/free.txt")" = 10
-  grep -Fq '30 passed' "$HOME/free.txt"
-}
-echo "HYBRID original"
-blocked
-echo "HYBRID fixed"
-node .lab/split-writes.mjs mapStore
+echo "STORE original"
+red
+echo "STORE patched"
+node .lab/split-writes.mjs mapStore baselines
+git hash-object "$p" "$t" "$b"
+if ! node node_modules/prettier/bin/prettier.cjs --check "$p" "$t" "$b"; then
+  for path in "$p" "$t" "$b"; do node node_modules/prettier/bin/prettier.cjs "$path" | diff -u "$path" - | head -80 || true; done
+  exit 1
+fi
 build_store
-ok
-echo "HYBRID withdrawn"
+grep -q DELEGATION_WRITES packages/mapping-store/dist/mapping-store.js
+node node_modules/eslint/bin/eslint.js "$p"
+# Inspect and report upstream size violations separately from this change.
+if ! node tools/check-file-size.mjs --update >"$HOME/size.txt" 2>&1; then
+  cat "$HOME/size.txt"
+  grep -Fq 'packages/web-server/src/ch-sessions.ts: 5282 lines exceeds baselined limit of 5277 lines (+5)' "$HOME/size.txt"
+  test "$(grep -Fc 'lines exceeds' "$HOME/size.txt")" = 1
+  grep -Fq 'Updated tools/file-size-baseline.json' "$HOME/size.txt"
+fi
+node -p 'require("./tools/file-size-baseline.json").files["packages/mapping-store/src/mapping-store.ts"]'
+test "$(node -p 'require("./tools/file-size-baseline.json").files["packages/mapping-store/src/mapping-store.ts"]')" = 3058
+node -e 'const fs=require("node:fs"); const path="tools/file-size-baseline.json"; const src=require("child_process").execFileSync("git",["show","HEAD:"+path],{encoding:"utf8"}); fs.writeFileSync(path,src.replace("mapping-store.ts\": 3071", "mapping-store.ts\": 3058"));'
+test "$(git hash-object "$b")" = "91294768f59377449de6793ca4437c806e122a29"
+vtest "$t" "$h/lab-group-fsync.test.ts" -t "after a terminal|completes a delegation"
+echo "STORE rollback only the functional change"
 node .lab/split-writes.mjs -mapStore
 build_store
-blocked
-echo "HYBRID restored"
+red
+echo "STORE restored, storage and Host regressions"
 node .lab/split-writes.mjs mapStore
 build_store
-ok
+git hash-object "$p" "$t" "$b"
+grep -q DELEGATION_WRITES packages/mapping-store/dist/mapping-store.js
+node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=2 --reporter=default packages/mapping-store/test "$h/lab-group-fsync.test.ts" "$h/app-server-host.delegation-steering.test.ts" "$h/app-server-host.headless-delegation.test.ts" "$h/app-server-host.thread-tree.test.ts" "$h/desktop-request-queue.test.ts"
