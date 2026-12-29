@@ -1,0 +1,13 @@
+{
+  "id": "platform01",
+  "source": "d5a11211cdd90be5ae08b8c52f22a4ced0b6cdbd",
+  "lock": "packages/mapping-store/src/lock-file.ts",
+  "win": "crates/platform/src/windows_desktop.rs",
+  "target": "131d90c2205a1cc372eb709b4087a83cf91ca507",
+  "samples": 12,
+  "versions": [
+    "22.22.0",
+    "24.24.0"
+  ],
+  "scope": "Windows activation guard and mapping store lock publication on isolated hosted runners only. No installed applications or user profiles."
+}

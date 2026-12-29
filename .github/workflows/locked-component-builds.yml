@@ -1,25 +1,30 @@
-name: Clean Windows package receipt
+name: Platform compatibility checks
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/install05.json']
+    paths: ['tools/component-checks/requests/platform01.json']
 permissions:
   contents: read
 concurrency:
-  group: clean-windows-package-20261229
+  group: component-compatibility-20261229
   cancel-in-progress: false
 jobs:
-  inspect:
+  check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(builds): check installation layout on clean Windows runners'
-    runs-on: windows-2025
-    timeout-minutes: 9
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(platform): verify isolated Windows process ownership and lock file publication'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 19
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 5
       matrix:
-        item: ['0660-windows', '0670-windows']
+        include:
+          - {os: windows-2025, kind: platform, version: '1.97.1'}
+          - {os: windows-2025, kind: lock, version: '22.22.0'}
+          - {os: windows-2025, kind: lock, version: '24.24.0'}
+          - {os: ubuntu-24.04, kind: lock, version: '22.22.0'}
+          - {os: ubuntu-24.04, kind: lock, version: '24.24.0'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -28,37 +33,29 @@ jobs:
           fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: /tools/component-checks/
-      - name: Verify the installer, use a new empty directory and inventory files without launching the app
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BytePioneer-AI/codex-host
+          ref: d5a11211cdd90be5ae08b8c52f22a4ced0b6cdbd
+          path: product
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: matrix.kind == 'lock'
+        with:
+          node-version: '${{ matrix.version }}'
+          package-manager-cache: false
+      - name: Verify stock platform primitives on synthetic fixtures
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/install05.json
+          file=tools/component-checks/requests/platform01.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
-          python -I -u tools/component-checks/install-receipt.py '${{ matrix.item }}'
+          python -I -u tools/component-checks/platform.py '${{ matrix.kind }}' '${{ matrix.version }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
+        if: success()
         with:
-          name: record-${{ matrix.item }}
-          path: release-info/record.json
+          name: check-${{ matrix.os }}-${{ matrix.kind }}-${{ matrix.version }}
+          path: proof/result.json
           retention-days: 5
           if-no-files-found: error
-  summary:
-    if: always() && needs.inspect.result != 'skipped' && github.run_attempt == 1
-    needs: inspect
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          path: reports
-          pattern: record-*
-      - if: always()
-        run: |
-          python3 -I - <<'PY'
-          import json,pathlib
-          rows=[json.loads(p.read_bytes()) for p in pathlib.Path("reports").glob("*/record.json")]
-          required=set(["0660-windows","0670-windows"])
-          received={r["key"] for r in rows if r["checked"]}
-          print("MISSING",sorted(required-received))
-          assert received==required and len(rows)==len(required)
-          PY
