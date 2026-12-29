@@ -19,7 +19,7 @@ const changes={
 for(const key of process.argv.slice(2)){
   const back=key.startsWith('-')
   const [file,a,b]=changes[back?key.slice(1):key]
-  const source=readFileSync(file,'utf8')
+  const source=readFileSync(file,'utf8').replaceAll('\r\n','\n')
   const from=back?b:a
   if(source.split(from).length!==2)throw Error("unexpected baseline "+file)
   writeFileSync(file,source.replace(from,back?a:b))
