@@ -9,11 +9,11 @@ const src=resolve("apps/web-ui/packages/client/ui-codexhost/src/client");
 const raw=readFileSync(join(src,"ProjectNotesDialog.tsx"),"utf-8");
 const root=resolve(".lab/demo");
 mkdirSync(root,{recursive:true});
-const pages=[["light",880,720,"browse"],["dark",880,720,"review"],["phone",390,780,"browse"],["night",390,780,"review"]];
-const notes=[{id:"a",text:"Keep the reference dataset unchanged. Run comparisons in a separate folder.",kind:"decision",savedAt:1798804800000},{id:"b",text:"The first five trials completed. Next, compare all five response times.",kind:"summary",savedAt:1798720200000}];
+const pages=[["light",880,720,"browse"],["dark",880,720,"review"],["phone",390,780,"browse"],["night",390,780,"review"],["edit",880,720,"edit"]];
+const notes=[{id:"a",text:"Keep the reference dataset unchanged. Run comparisons in a separate folder.",kind:"decision",savedAt:Date.UTC(2026,11,9,11)},{id:"b",text:"The first five trials completed. Next, compare all five response times.",kind:"summary",savedAt:Date.UTC(2026,11,8,13)}];
 const label="Data review · 7f942ceb";
 const draft={id:"c",kind:"decision",text:"Keep the reference dataset unchanged. Run comparisons in a separate folder."};
-for(const mode of ["browse","review"]){
+for(const mode of ["browse","review","edit"]){
  let code=raw.replace(/useState<ProjectNotesPage>\(\)/,'useState<ProjectNotesPage>('+JSON.stringify({items:notes})+')')
     .replace(/useState<View>\("browse"\)/,'useState<View>("'+mode+'")')
     .replace(/useState<Saved>\([\s\S]*?\);/,'useState<Saved>('+JSON.stringify(draft)+');');
@@ -35,10 +35,10 @@ for(const mode of ["browse","review"]){
 }
 for(const [tag,width,height,mode] of pages){
  const dark=tag==="dark"||tag==="night";
- const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="'+mode+'.css"><body '+(dark?'data-ds-dark-theme':'')+' style="background:var(--dsw-alias-bg-base);font:var(--dsw-font-s-14);color:var(--dsw-alias-label-primary)"><div id="root"></div><script>window.onerror=(m)=>document.body.textContent=m;</script><script src="'+mode+'.js"></script></body></html>';
+ const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="'+mode+'.css"><body '+(dark?'data-ds-dark-theme':'')+' style="background:var(--dsw-alias-bg-base);font:var(--dsw-font-s-14);color:var(--dsw-alias-label-primary)"><div id="root"></div><script>window.onerror=(m)=>document.body.textContent=m;</script><script src="'+mode+'.js"></script><script>setTimeout(()=>document.getAnimations().forEach(a=>{if(a.effect.getTiming().iterations===1) a.finish()}),550)</script></body></html>';
  const file=join(root,tag+'.html');writeFileSync(file,html);
  const out=join(root,tag+'.png');
- const args=['--headless=new','--hide-scrollbars','--no-first-run','--no-default-browser-check','--user-data-dir='+mkdtempSync(join(tmpdir(),'synthetic-profile-')),'--window-size='+width+','+height,'--screenshot='+out,'--virtual-time-budget=1800',pathToFileURL(file).href];
+ const args=['--headless=new','--run-all-compositor-stages-before-draw','--hide-scrollbars','--no-first-run','--no-default-browser-check','--user-data-dir='+mkdtempSync(join(tmpdir(),'synthetic-profile-')),'--window-size='+width+','+height,'--screenshot='+out,'--virtual-time-budget=1800',pathToFileURL(file).href];
  const p=spawnSync('google-chrome',args,{timeout:30000,encoding:'utf8'});
  if(p.status!==0)throw Error('Screenshot unavailable '+p.status+' '+p.stderr.slice(0,720));
  const png=readFileSync(out),b64=png.toString('base64');
