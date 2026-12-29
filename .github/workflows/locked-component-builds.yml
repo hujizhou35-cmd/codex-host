@@ -1,25 +1,26 @@
-name: Windows catalog checks
+name: List resize checks
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/compatible10.json']
+    paths: ['tools/component-checks/requests/desktop03.json']
 permissions:
   contents: read
 concurrency:
-  group: component-contracts-10-20261229
+  group: component-read-only-viewport-03-20261229
   cancel-in-progress: false
 jobs:
   check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(catalog): verify fixture path normalization and discovery on Windows'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(web): check read-only row positions through width and height changes'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 19
+    timeout-minutes: 27
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        os: [windows-2025]
+        os: [windows-2025, ubuntu-24.04]
+        turns: [1500]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -31,25 +32,32 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BytePioneer-AI/codex-host
-          ref: 33e5191b84fe432949bcc33fc4fed18527ae44f8
+          ref: a6fe77b2198ca96f6757275ab2716bbd60f6b1da
           path: product
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BytePioneer-AI/codex-host
+          ref: e88e7c213ac768746c8cb75cd1e68c5f9eb8516f
+          path: reference
           persist-credentials: false
           show-progress: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22.22.0'
           package-manager-cache: false
-      - name: Verify catalog with canonical paths in a disposable profile
+      - name: Verify each layout transition with synthetic rows
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/compatible10.json
+          file=tools/component-checks/requests/desktop03.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
-          python -I -u tools/component-checks/catalog.py
+          python -I -u tools/component-checks/gestures.py ${{ matrix.turns }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: contracts-${{ matrix.os }}
+          name: rows-${{ matrix.os }}-${{ matrix.turns }}
           path: report/
           retention-days: 5
           if-no-files-found: error

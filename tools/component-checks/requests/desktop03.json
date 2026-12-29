@@ -1,0 +1,32 @@
+{
+  "id": "desktop03",
+  "sources": [
+    "a6fe77b2198ca96f6757275ab2716bbd60f6b1da",
+    "e88e7c213ac768746c8cb75cd1e68c5f9eb8516f"
+  ],
+  "root": "3ee5ad05bf5b16005e288820f99da309a823634c",
+  "shell": "e71f16744a58213a585aa9d819bc0f4608520eb0",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "modules": [
+    {
+      "apps/web-ui/packages/client/ui-chat/src/client/chat/read-only-row-index.ts": "3daa57a3267696e73476a0a347346401361f7f46",
+      "apps/web-ui/packages/client/ui-chat/src/client/chat/use-read-only-virtualizer.ts": "6ed5b458d23ecc8a037b6a04ed39bd4570428240",
+      "apps/web-ui/packages/client/ui-chat/src/client/chat/virtual-rows.ts": "d2b06186527fd9aaed2bd54fd4397d008759e8d3",
+      "apps/web-ui/packages/client/ui-primitives/src/shell-resize.ts": "b93f3fce6aa194cce82a153ab57ab4504b298ac1"
+    },
+    {
+      "apps/web-ui/packages/client/ui-chat/src/client/chat/read-only-row-index.ts": "3daa57a3267696e73476a0a347346401361f7f46",
+      "apps/web-ui/packages/client/ui-chat/src/client/chat/use-read-only-virtualizer.ts": "373fc8cf6ecc6d6bdfadd0ae14420062626106c9",
+      "apps/web-ui/packages/client/ui-chat/src/client/chat/virtual-rows.ts": "d2b06186527fd9aaed2bd54fd4397d008759e8d3",
+      "apps/web-ui/packages/client/ui-primitives/src/layout-motion-gate.ts": "75f153bb752800c361cf2a814584a6065bd79e6a"
+    }
+  ],
+  "scope": "Check both sides of the upstream layout transition change in separate clean browser processes. Each has the original virtualizer and its documented resize trigger. Synthetic fixed-height rows only, identical gestures and targets. No application services.",
+  "seed": 19796,
+  "lengths": [
+    1500
+  ],
+  "pairs": 12,
+  "sequence": "alternating new and old, discard one warmup per revision, 5 view changes and 30 drags and jumps in each fresh process",
+  "criteria": "Every requested row visible for two consecutive layout samples within 50 frames, strictly ordered IDs and matching text, bounded row count, original draft unchanged, correct motion state and release. Capture transient frames separately. No retry on missing or incorrect content. Flag changes above 10 percent with a nonzero paired interval, and above 20 ms for latency. Log renderer counters separately."
+}
