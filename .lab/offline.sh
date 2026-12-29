@@ -11,7 +11,11 @@ cd "$(cat .lab/snapshot-dir)"
 mkdir -p .lab
 
 test -z "$(ip route show default)"
-node .lab/survey.mjs > "$HOME/scan.txt"
-grep -E '^(SURVEY|OS_HIT|FOCUS|AREA) ' "$HOME/scan.txt"
-grep '^HITS ' "$HOME/scan.txt" | grep -E '/(launcher|host-runtime/src/.*(usage|harness|thread|history)|ch-[^/]*catalog|session-list|.*(launcher|lifecycle|recovery|desktop|process|shutdown|read-jsonl|turns-list|history-file|memory|resume|watchdog|activation|refresh|poller|stale|media-loader|image-cache|retry|reconnect|websocket)\.)' | cut -c1-650
-printf 'STATIC_SOURCE %s\n' "$(git rev-parse FETCH_HEAD)"
+test "$(awk -F: 'NR>2 {gsub(/ /,"",$1);print $1}' /proc/self/net/dev)" = lo
+export LAB_BIN=$(find "$PWD/.lab/vendor/package" -type f -name codex -print -quit)
+test -n "$LAB_BIN"
+chmod u+x "$LAB_BIN"
+node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
+git rev-parse FETCH_HEAD
+sha256sum .lab/{bench-support,official-client,official-input,official-timing}.mjs
+node .lab/official-timing.mjs 10
