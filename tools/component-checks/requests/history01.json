@@ -1,0 +1,13 @@
+{
+  "id": "history01",
+  "source": "258f5c804ff9f31ddce4daa9cfd39ce809f6725d",
+  "file": "packages/session-runtime/src/session-log.ts",
+  "gitObject": "4abfac02973757b5573db5a23c11d3ecb75cc194",
+  "node": "22.22.0",
+  "reps": 12,
+  "sizes": [
+    500,
+    1500
+  ],
+  "scope": "Check the shipping session journal against paginated history and a new turn after detaching the reader. Verify the old and new generation recovery rules and sequence continuity. Use synthetic deterministic data only."
+}
