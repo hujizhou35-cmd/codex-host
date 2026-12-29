@@ -10,11 +10,10 @@ cd "$(cat .lab/snapshot-dir)"
 
 mkdir -p .lab
 
-test -z "$(ip route show default)"
-test "$(awk -F: 'NR>2 {gsub(/ /,"",$1);print $1}' /proc/self/net/dev)" = lo
-export LAB_BIN=$(find "$PWD/.lab/vendor/package" -type f -name codex -print -quit)
-test -n "$LAB_BIN"
-chmod u+x "$LAB_BIN"
+test "$RUNNER_OS" = Windows
+b=$(find "$PWD/.lab/vendor/package" -type f -name codex.exe -print -quit)
+test -n "$b"
+export LAB_BIN=$(cygpath -w "$b")
 node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
 git rev-parse FETCH_HEAD
 sha256sum .lab/{bench-support,official-client,official-input,official-timing}.mjs
