@@ -8,7 +8,7 @@ const changes={
   "persist": [
     "packages/host-runtime/test/external-thread-queue-persistence.test.ts",
     "    // Emptying the queue deletes the file on disk.",
-    "    const retry = queue2.add(\"ext/thread:1\", [{ type: \"text\", text: \"first edited\" }], \"msg-1\");\n    expect(retry.id).toBe(first.id);\n    expect(() => queue2.add(\"ext/thread:1\", [{ type: \"text\", text: \"first\" }], \"msg-1\")).toThrow(\n      \"different input\",\n    );\n\n    // Emptying the queue deletes the file on disk."
+    "    const retry = queue2.add(\"ext/thread:1\", [{ type: \"text\", text: \"first edited\" }], \"msg-1\");\n    await queue2.flush();\n    expect(retry.id).toBe(first.id);\n    expect(() => queue2.add(\"ext/thread:1\", [{ type: \"text\", text: \"first\" }], \"msg-1\")).toThrow(\n      \"different input\",\n    );\n\n    // Emptying the queue deletes the file on disk."
   ]
 }
 for(const key of process.argv.slice(2)){
