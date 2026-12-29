@@ -10,34 +10,37 @@ cd "$(cat .lab/snapshot-dir)"
 
 mkdir -p .lab
 
-test -z "$(ip route show default)"
-p=packages/web-server/src/ch-harness-catalog.ts; t=packages/web-server/test/ch-harness-catalog.test.ts
-web=packages/web-server
+test "$RUNNER_OS" = Windows
+cp "$lab/queued-replay.mjs" "$lab/busy-matrix.mjs" .lab/
+p=packages/host-runtime/src/app-server-host.ts; q=packages/host-runtime/src/external-thread-queue.ts; t=packages/host-runtime/test/app-server-host.queue-admission.test.ts
+node "$lab/busy-storage.mjs" bq9t3 bq9doc
 node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
-mkdir -p "$web/.lab"
-cp "$lab/catalog-race.mjs" "$web/.lab/"
-node "$lab/retire-probe.mjs" s9wht
+vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=1 --reporter=verbose "$@"; }
+h=packages/host-runtime/test
+
 fmt() { node node_modules/prettier/bin/prettier.cjs "$@"; }
+d=docs/architecture/external-thread-queue.md
 fmt --write "$t"
 for stage in upstream fixed withdrawn restored; do
   case "$stage" in
-    fixed|restored) node "$lab/retire-probe.mjs" s9wh; fmt --write "$p";;
+    fixed|restored) node "$lab/busy-storage.mjs" bq9host; fmt --write "$p";;
     withdrawn) git restore --worktree -- "$p"; git diff --exit-code -- "$p";;
   esac
   echo "STAGE $stage"
-  git hash-object "$p" "$t"
-  if [[ "$stage" == fixed ]]; then echo BLOBS62; git hash-object "$p" "$t"; git diff -U1 -- "$p" "$t"; fi
+  git hash-object "$p" "$t" "$d"
+  if [[ "$stage" == fixed ]]; then echo BLOBS63; git hash-object "$p" "$t" "$d"; git diff -U1 -- "$p" "$t" "$d"; fi
+  node node_modules/typescript/bin/tsc -b packages/host-runtime
   if [[ "$stage" == upstream || "$stage" == withdrawn ]]; then
-    if (cd "$web" && node --import tsx --test --test-name-pattern='invalidated before its timeout' test/ch-harness-catalog.test.ts) > "$HOME/red.txt" 2>&1; then echo "regression not detected"; exit 1; fi
-    tail -36 "$HOME/red.txt"
-    grep -Eq 'AssertionError|ERR_ASSERTION' "$HOME/red.txt" || exit 1
+    if vtest "$t" -t "send-now" > "$HOME/red.txt" 2>&1; then echo "no red"; exit 1; fi
+    tail -38 "$HOME/red.txt"
+    grep -Eq '2 failed' "$HOME/red.txt" || exit 1
   else
-    (cd "$web" && node --import tsx --test --test-name-pattern='invalidated before its timeout' test/ch-harness-catalog.test.ts)
+    vtest "$t" -t "send-now"
   fi
-  (cd "$web" && node --import tsx .lab/catalog-race.mjs "$stage")
+  node .lab/busy-matrix.mjs "$stage" 10 busy-defer-update
 done
 git diff --check
 fmt --check "$p" "$t"
 node node_modules/eslint/bin/eslint.js "$p"
 node tools/check-file-size.mjs
-(cd "$web" && node --import tsx --test --test-concurrency=1 test/ch-harness-catalog.test.ts test/ch-catalog-updates.test.ts test/model-catalog-refresh.test.ts)
+vtest "$t" "$h"/external-thread-queue*.test.ts "$h/app-server-host.external-queue.test.ts" "$h/app-server-host.command-steering.test.ts" "$h/app-server-host.thread-commands.test.ts" "$h/external-turn-steering.test.ts" "$h/update-recovery-runner.test.ts" "$h/update-recovery-manifest.test.ts"
