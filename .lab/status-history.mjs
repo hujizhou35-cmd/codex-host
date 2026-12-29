@@ -50,7 +50,7 @@ const changes={
       ],
       [
         "  const recentHeading = \"\\n\\n## Recent Completed Turns\\n\\n\";",
-        "  const recentHeading = allCompleted ? \"\\n\\n## Recent Completed Turns\\n\\n\" : \"\\n\\n## Recent Turns\\n\\n\";"
+        "  const recentHeading = allCompleted\n    ? \"\\n\\n## Recent Completed Turns\\n\\n\"\n    : \"\\n\\n## Recent Turns\\n\\n\";"
       ],
       [
         "      contentStart: start + \"## Initial Request (Turn 1)\\n\".length,",
@@ -80,7 +80,7 @@ const changes={
     [
       [
         "3. **尾部倒序完整轮次**：从交接边界 `K` 往前倒序装填，至少保底包含第 `K` 轮。单条消息上限 5 KB，采用非对称截断——用户输入留开头，助手回复留结尾以保留结论；最近 1–2 轮附简短 `[edited <path>]` 与 `[command: ... (ok|failed|cancelled)]` 摘要以补齐 `thread read --view messages` 不含工具记录的空白。",
-        "3. **尾部倒序完整轮次**：从交接边界 `K` 往前倒序装填，至少保底包含第 `K` 轮。单条消息上限 5 KB，采用非对称截断——用户输入留开头，助手回复留结尾以保留结论；最近 1–2 轮附简短 `[edited <path>]` 与 `[command: ... (ok|failed|cancelled)]` 摘要以补齐 `thread read --view messages` 不含工具记录的空白。 若交接点之前有失败、中断、运行中或状态不明的轮次，摘要按原编号标明这些状态并保留可用的历史内容。只有全部完成的记录才会显示为全部完成。"
+        "3. **尾部倒序完整轮次**：从交接边界 `K` 往前倒序装填，至少保底包含第 `K` 轮。单条消息上限 5 KB，采用非对称截断——用户输入留开头，助手回复留结尾以保留结论；最近 1–2 轮附简短 `[edited <path>]` 与 `[command: ... (ok|failed|cancelled)]` 摘要以补齐 `thread read --view messages` 不含工具记录的空白。交接点之前如有失败、中断、仍在运行或状态不明的轮次，摘要会在保留的对应编号旁标注状态。仅在所有轮次都已完成时汇总为全部完成。"
       ]
     ]
   ]
