@@ -1,0 +1,21 @@
+{
+  "id": "desktop03",
+  "root": "3ee5ad05bf5b16005e288820f99da309a823634c",
+  "shell": "e71f16744a58213a585aa9d819bc0f4608520eb0",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "modules": {
+    "apps/web-ui/packages/client/ui-chat/src/client/chat/read-only-row-index.ts": "3daa57a3267696e73476a0a347346401361f7f46",
+    "apps/web-ui/packages/client/ui-chat/src/client/chat/use-read-only-virtualizer.ts": "373fc8cf6ecc6d6bdfadd0ae14420062626106c9",
+    "apps/web-ui/packages/client/ui-chat/src/client/chat/virtual-rows.ts": "d2b06186527fd9aaed2bd54fd4397d008759e8d3",
+    "apps/web-ui/packages/client/ui-primitives/src/layout-motion-gate.ts": "75f153bb752800c361cf2a814584a6065bd79e6a"
+  },
+  "scope": "Original virtualizer in a headless browser with local synthetic color strips. Alternate equal-duration stationary and changing dimensions on new browser instances. Only the fixture tab is sampled. Decode frames in memory and store coverage counts and hashes only.",
+  "seed": 19876,
+  "lengths": [
+    1500
+  ],
+  "pairs": 12,
+  "sequence": "alternating new and old, discard one warmup per revision, 5 view changes and 30 drags and jumps in each fresh process",
+  "criteria": "Each of 30 alternating end and start targets must be visible on two consecutive animation frames. Discard warmup. Twelve pairs per platform. Require both synthetic controls twice and measure at least 27 marked jumps per process. Require a full strip for each measured jump. White means all 80 pixels sampled in two interior columns are white. Record missing frames separately. This cannot measure a desktop monitor.",
+  "source": "d81c68ac25dd5a271563887824222437d86d224c"
+}
