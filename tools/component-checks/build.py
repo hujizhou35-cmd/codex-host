@@ -57,9 +57,10 @@ try:
         measure("plugins",work/"packages/host-runtime/dist/plugins")
         run("shell",["node","apps/desktop-shell/scripts/build.mjs","--js-only"])
         measure("shell-js",work/"apps/desktop-shell/dist")
-        run("renderer",["node","packages/renderer-extension/scripts/build.mjs"])
+        assert not Path("tsconfig.json").exists()
+        run("renderer",["node","scripts/build.mjs"],work/"packages/renderer-extension")
         measure("renderer",work/"packages/renderer-extension/dist/production.js")
-        run("web",["node","--max-old-space-size=6144","--import","tsx","apps/web-ui/scripts/build.ts"],limit=1100)
+        run("web",["node","--max-old-space-size=6144","--import","tsx","scripts/build.ts"],work/"apps/web-ui",limit=1100)
         measure("web",work/"apps/web-ui/apps/web/dist")
     else:
         results["rust"]=run("compiler",["rustc","--version"]).splitlines()[-1]

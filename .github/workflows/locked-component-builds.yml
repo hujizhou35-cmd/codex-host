@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: component-builds-rust-20261229
+  group: component-builds-js-20261229
   cancel-in-progress: false
 jobs:
   build:
@@ -20,7 +20,7 @@ jobs:
       matrix:
         source: ['59e1825777b667fdde9ad5e72e0d0b82ae32bfa3','258f5c804ff9f31ddce4daa9cfd39ce809f6725d']
         os: [windows-2025, ubuntu-24.04]
-        kind: [rust]
+        kind: [js]
         exclude:
           - source: '59e1825777b667fdde9ad5e72e0d0b82ae32bfa3'
             os: ubuntu-24.04
@@ -31,7 +31,8 @@ jobs:
           persist-credentials: false
           show-progress: false
           fetch-depth: 2
-          sparse-checkout: tools/component-checks
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /tools/component-checks/
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BytePioneer-AI/codex-host
@@ -51,8 +52,8 @@ jobs:
           KIND: ${{ matrix.kind }}
         run: |
           set -eu
-          test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- tools/component-checks/requests/build02.json)" = tools/component-checks/requests/build02.json
-          cmp tools/component-checks/builds.json tools/component-checks/requests/build02.json
+          test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- tools/component-checks/requests/build03.json)" = tools/component-checks/requests/build03.json
+          cmp tools/component-checks/builds.json tools/component-checks/requests/build03.json
           python -I -u tools/component-checks/build.py "$SOURCE" "$KIND"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

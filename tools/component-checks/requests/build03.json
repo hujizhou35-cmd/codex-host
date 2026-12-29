@@ -1,0 +1,11 @@
+{
+  "id": "build03",
+  "revisions": [
+    "59e1825777b667fdde9ad5e72e0d0b82ae32bfa3",
+    "258f5c804ff9f31ddce4daa9cfd39ce809f6725d"
+  ],
+  "maxParallel": 3,
+  "kind": "js",
+  "retryReason": "Isolate the outer checkout from workspace config discovery and use package build directories",
+  "timeoutMinutes": 38
+}
