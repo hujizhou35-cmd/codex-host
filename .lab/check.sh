@@ -12,11 +12,14 @@ set -euo pipefail
   printf '%s\n' "$PWD" > .lab/snapshot-dir
     test "$(git hash-object package-lock.json)" = "dde9b32fddd638b43bc939bfb31dd7b8fc85adb1" && echo "Verified dde9b32fddd638b43bc939bfb31dd7b8fc85adb1 package-lock.json" || exit 1
     test "$(git hash-object scripts/apply-dependency-patches.mjs)" = "f6517a2e1f1f930ec475f3236ec0211b0bb345d8" && echo "Verified f6517a2e1f1f930ec475f3236ec0211b0bb345d8 scripts/apply-dependency-patches.mjs" || exit 1
-    test "$(git hash-object packages/web-server/src/ch-harness-catalog.ts)" = "56c1dfbfd77a1d34f26ae4e5eb6f62c398b678aa" && echo "Verified 56c1dfbfd77a1d34f26ae4e5eb6f62c398b678aa packages/web-server/src/ch-harness-catalog.ts" || exit 1
-    test "$(git hash-object packages/web-server/test/ch-harness-catalog.test.ts)" = "d6fc45bc6585074bea8b01c9102c2c9a84fc3a08" && echo "Verified d6fc45bc6585074bea8b01c9102c2c9a84fc3a08 packages/web-server/test/ch-harness-catalog.test.ts" || exit 1
-    test "$(git hash-object packages/web-server/test/support/ch-host.ts)" = "6a613714ff7b3d3a8cbfc2f2058bbdce753e3c94" && echo "Verified 6a613714ff7b3d3a8cbfc2f2058bbdce753e3c94 packages/web-server/test/support/ch-host.ts" || exit 1
-    test "$(git hash-object packages/web-server/test/support/native-codex.ts)" = "05d4a0d6ca07b58b9f610d84ff99615b9f89d702" && echo "Verified 05d4a0d6ca07b58b9f610d84ff99615b9f89d702 packages/web-server/test/support/native-codex.ts" || exit 1
-    test "$(git hash-object packages/web-server/test/support/ch-channel.ts)" = "f095dc6a84bff9dfe47e2e83b1c5eeb56fdaec6c" && echo "Verified f095dc6a84bff9dfe47e2e83b1c5eeb56fdaec6c packages/web-server/test/support/ch-channel.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-codexhost/src/client/index.ts)" = "fae37dfe7b0b875758a1f0bc8201574b6d750492" && echo "Verified fae37dfe7b0b875758a1f0bc8201574b6d750492 apps/web-ui/packages/client/ui-codexhost/src/client/index.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-codexhost/src/client/api.ts)" = "d6688c59c4a8a4f3e6f9e50e9610cc638201cfc5" && echo "Verified d6688c59c4a8a4f3e6f9e50e9610cc638201cfc5 apps/web-ui/packages/client/ui-codexhost/src/client/api.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-codexhost/src/client/locales/en.json)" = "98490552801327b7bc3441945881103867d82a26" && echo "Verified 98490552801327b7bc3441945881103867d82a26 apps/web-ui/packages/client/ui-codexhost/src/client/locales/en.json" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-codexhost/src/client/locales/zh.json)" = "29f3551167f3f89d71ccc51d2b682a1a97777f18" && echo "Verified 29f3551167f3f89d71ccc51d2b682a1a97777f18 apps/web-ui/packages/client/ui-codexhost/src/client/locales/zh.json" || exit 1
+    test "$(git hash-object docs/product/standalone-web.md)" = "db6d87172627d8d002189c253191a6f6f88c68e1" && echo "Verified db6d87172627d8d002189c253191a6f6f88c68e1 docs/product/standalone-web.md" || exit 1
+    test "$(git hash-object apps/web-ui/apps/web/vite.config.ts)" = "c187e4b3c3588aa97c91cee2ddef1891b531610c" && echo "Verified c187e4b3c3588aa97c91cee2ddef1891b531610c apps/web-ui/apps/web/vite.config.ts" || exit 1
+    test "$(git hash-object apps/web-ui/tsconfig.base.json)" = "fb54cff600dee44965919dd5cd0e5be626c4157a" && echo "Verified fb54cff600dee44965919dd5cd0e5be626c4157a apps/web-ui/tsconfig.base.json" || exit 1
+    test "$(git hash-object tools/file-size-baseline.json)" = "ec89a83c9f99cb28fcb0faad8f57e5c1f8f75364" && echo "Verified ec89a83c9f99cb28fcb0faad8f57e5c1f8f75364 tools/file-size-baseline.json" || exit 1
 if [[ "$RUNNER_OS" == Linux ]]; then
   # No external network (even for child programs) while building or testing.
   exec sudo unshare --net -- bash -c 'set -eu; ip link set lo up; exec setpriv --reuid="$1" --regid="$2" --clear-groups env -i PATH="$3" HOME="$4" TMPDIR="$4" CI=true RUNNER_OS=Linux bash .lab/offline.sh' lab "$(id -u)" "$(id -g)" "$PATH" "$(mktemp -d)"
