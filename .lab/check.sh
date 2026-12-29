@@ -4,10 +4,18 @@ set -euo pipefail
   export GIT_TERMINAL_PROMPT=0
   git -c credential.helper= -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=45 fetch --quiet --no-tags --depth=1 https://github.com/BytePioneer-AI/codex-host.git 2fd922c1d6fb6b8aa29948d4062b959b3951a669
   test "$(git rev-parse FETCH_HEAD)" = "2fd922c1d6fb6b8aa29948d4062b959b3951a669"
-  git diff --exit-code HEAD FETCH_HEAD -- package-lock.json ':(glob)**/package.json' package.json .node-version scripts/apply-dependency-patches.mjs patches/
+  git diff --exit-code HEAD FETCH_HEAD -- package-lock.json ':(glob)**/package.json' package.json .node-version scripts/apply-dependency-patches.mjs patches/ ':(exclude)packages/host-runtime/package.json' ':(exclude)packages/extension-backend/package.json'
+  test "$(git rev-parse HEAD:packages/host-runtime/package.json)" = "a615096ed4805b904330d4f03c4ccf11e8a5a303"
+  test "$(git rev-parse FETCH_HEAD:packages/host-runtime/package.json)" = "0303d169c6e5692068ff683b7996fc9bc17ff55a"
+  test "$(git rev-parse HEAD:packages/extension-backend/package.json)" = "cadd93c3c0796b7f746b55c9eab6c71e972b997a"
+  test "$(git rev-parse FETCH_HEAD:packages/extension-backend/package.json)" = "7f3556fcf208665b1ac3cf6f9c2b4b1fca678b5d"
   git config core.longpaths true
   git restore --source=FETCH_HEAD --staged --worktree -- . ':(exclude).lab' ':(exclude).github'
   git diff --cached --exit-code FETCH_HEAD -- . ':(exclude).lab' ':(exclude).github'
+  echo "Reinstall the pinned workspace after both upstream manifests gained the local harness-discovery package"
+  npm ci --offline --ignore-scripts --no-fund --no-audit
+  node scripts/apply-dependency-patches.mjs
+  test -f node_modules/@codexhost/harness-discovery/package.json
   echo "Verified upstream tree except lab files and workflow metadata. Locked dependencies installed on checkout."
   printf '%s\n' "$PWD" > .lab/snapshot-dir
     test "$(git hash-object package-lock.json)" = "ed8520c191c29f298ed8081a1c0053cc4ba31741" && echo "Verified ed8520c191c29f298ed8081a1c0053cc4ba31741 package-lock.json" || exit 1
