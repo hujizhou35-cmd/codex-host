@@ -12,20 +12,21 @@ function home(){
   const dir=path.join(root,"sessions","2025","01","05");
   mkdirSync(dir,{recursive:true});
   writeFileSync(path.join(root,"config.toml"),'model_provider = "offline"\ncheck_for_update_on_startup = false\n[model_providers.offline]\nname = "Offline"\nbase_url = "http://127.0.0.1:1/v1"\nwire_api = "responses"\n[analytics]\nenabled = false\n');
-  for(const id of ids){
+  const emptyId="019421e9-0a00-7000-8000-000000000006";
+  for(const id of [...ids,emptyId]){
     const rows:any[]=[];
     const at="2025-01-05T12:00:00Z";
-    rows.push({timestamp:at,type:"session_meta",payload:{id,session_id:id,timestamp:at,source:"cli",originator:"codex",cwd:root,cli_version:"0.180.0",model_provider:"offline",history_mode:"paginated"}});
+    rows.push({timestamp:at,type:"session_meta",payload:{id,session_id:id,timestamp:at,source:"cli",originator:"codex",cwd:root,cli_version:"0.180.0",model_provider:"offline",...(id===emptyId?{history_mode:"paginated"}:{})}});
     for(let t=1;t<=3;t++){
       const timestamp="2025-01-05T12:00:0"+t+"Z", text="fixture-"+id.slice(-2)+"-marker-"+t;
-      rows.push({timestamp,type:"response_item",payload:{type:"message",role:"user",content:[{type:"input_text",text}]}});
+      if(t===1)rows.push({timestamp,type:"response_item",payload:{type:"message",role:"user",content:[{type:"input_text",text}]}});
       rows.push({timestamp,type:"event_msg",payload:{type:"user_message",message:text,text_elements:[],local_images:[]}});
     }
-    writeFileSync(path.join(dir,"rollout-"+start+"-"+id+".jsonl"),rows.map((r,i)=>JSON.stringify({...r,ordinal:i})).join("\n")+"\n");
+    writeFileSync(path.join(dir,"rollout-"+start+"-"+id+".jsonl"),rows.map((r,i)=>JSON.stringify(id===emptyId?{...r,ordinal:i}:r)).join("\n")+"\n");
   }
   return root;
 }
-it.each(["direct","host","host","direct"])("real offline app server %s",async mode=>{
+it.each(Array.from({length:5},()=>["direct","host","host","direct"]).flat())("real offline app server %s",async mode=>{
   const root=home();
   const official=spawnOfficialAppServerConnection({
     stockCodexPath:process.env.LAB_BIN!,arguments:["app-server"],cwd:root,
@@ -96,9 +97,17 @@ it.each(["direct","host","host","direct"])("real offline app server %s",async mo
       expect(r.nextCursor).toBeTruthy();
       const r2=await rpc(method,{threadId:ids[2],limit:1,cursor:r.nextCursor});
       expect(r2.data.length).toBe(1);
-      expect(r2.data[0].id).not.toBe(r.data[0].id);
+      const entry=(v:any)=>method==="thread/items/list"?v.data[0].item:v.data[0];
+      expect(entry(r).id).toBeTruthy();
+      expect(entry(r2).id).toBeTruthy();
+      expect(entry(r2).id).not.toBe(entry(r).id);
+      expect(JSON.stringify(entry(r))).toContain("fixture-03-marker");
+      expect(JSON.stringify(entry(r2))).toContain("fixture-03-marker");
       console.log("REAL",mode,method,"2 pages verified");
     }
+    const empty=await rpc("thread/turns/list",{threadId:"019421e9-0a00-7000-8000-000000000006",limit:1});
+    expect(empty.data).toEqual([]);
+    console.log("REAL",mode,"separate paginated fixture without projections is empty");
   }finally{
     if(hold)release?.();
     if(f)await stopFixture(f);else official.close();
