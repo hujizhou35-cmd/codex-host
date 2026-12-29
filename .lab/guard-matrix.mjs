@@ -1,5 +1,5 @@
 import {readFileSync,writeFileSync} from "node:fs";
-const p="crates/launcher/src/main.rs",src=readFileSync(p,"utf8");
+const p="crates/launcher/src/main.rs",src=readFileSync(p,"utf8").replaceAll("\r\n","\n");
 const tag="            StartupState::Attach => {\n",end="\n            }\n            StartupState::CleanLaunch =>";
 if(src.split(tag).length!==2||!src.includes(end))throw Error("changed dispatch");
 const body=src.split(tag)[1].split(end)[0].replace("startup_record::data_directory()", "Some(data.to_owned())");
