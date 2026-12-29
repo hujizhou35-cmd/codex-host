@@ -33,6 +33,7 @@ async function run(mode:string, n:number) {
   const input = f?.desktopInput ?? stdin;
   const out = f?.collector ?? new JsonLineCollector(stdout);
   const trace:any[]=[];
+  let pendingError=mode==="error";
   let packet="";
   const deliver=(req:any)=>{
     const p=req.params??{}, marker=(p.threadId??"config")+":"+(p.cursor??"top");
@@ -41,9 +42,10 @@ async function run(mode:string, n:number) {
       req.method==="config/read"?{config:{},origins:{},marker}:
       req.method==="thread/read"?{thread:{id:p.threadId,status:{type:"idle"},turns:[],preview:marker},marker}:
       {data:[{id:marker+"-first"},{id:marker+"-last"}],nextCursor:null,marker};
-    if(mode==="error" && p.threadId===a && !opened)
+    if(pendingError && p.threadId===a){
+      pendingError=false;
       writeRequest(stdout,{id:req.id,error:{code:-32000,message:"synthetic read error"}});
-    else writeRequest(stdout,{id:req.id,result});
+    }else writeRequest(stdout,{id:req.id,result});
   };
   stdin.on("data",chunk=>{
     packet+=chunk.toString();
