@@ -9,80 +9,52 @@ cp .lab/*.{mjs,ts,sh} "$lab/"
 cd "$(cat .lab/snapshot-dir)"
 
 mkdir -p .lab
+p=packages/host-runtime/src/external-thread-queue.ts
+s=packages/host-runtime/src/external-thread-queue-store.ts
+e=packages/host-runtime/src/external-turn-steering.ts
+a=packages/host-runtime/src/app-server-host.ts
+t=packages/host-runtime/test/external-thread-queue-persistence.test.ts
+d=docs/architecture/external-thread-queue.md
+src=("$p" "$s" "$e" "$a")
+steer=packages/host-runtime/test/external-turn-steering.test.ts
+all=("${src[@]}" "$t" "$d" "$steer")
+qtest=packages/host-runtime/test/external-thread-queue.test.ts
+cp "$lab/delivery.mjs" .lab/interrupt.mjs
+cp "$lab/delivery-matrix.mjs" "$lab/reservation-edges.mjs" .lab/
 
-test "$RUNNER_OS" = Windows
-cp "$lab/retained.mjs" "$lab/native-visibility.mjs" "$lab/cache-edges.mjs" "$lab/synthetic-screenshot.mjs" .lab/
+test -z "$(ip route show default)"
+cp "$lab/order.mjs" .lab/
+node "$lab/ordered.mjs" revs1p
 node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
 vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=1 --reporter=verbose "$@"; }
 h=packages/host-runtime/test
 
-e=packages/renderer-extension/test
-s=packages/renderer-extension/src/renderer-composer-dom.ts
-t=packages/renderer-extension/test/renderer-native-fit-wrapper.test.ts
-a=packages/host-runtime/src/shared-thread-bridge.ts
-b=packages/host-runtime/test/shared-thread-bridge-list.test.ts
-apply_candidate() { node "$lab/catalog-picker.mjs" "$@"; }
-failure=0
-check() {
-  local key="$1"
-  shift
-  echo "::group::$key";local result=0
-  "$@" || result=$?
-  echo "SCENARIO $key $result"
-  echo '::endgroup::'
-  if [[ "$result" != 0 ]]; then failure=1; fi
-}
-probe() {
-  local file="$1" pattern="$2" stage="$3" expected="$4"
-  local out="$HOME/test-result.log"
-  local res=0
-  vtest "$file" -t "$pattern" >"$out" 2>&1 || res=$?
-  if [[ "$stage" == upstream || "$stage" == withdrawn ]]; then
-    if ! [[ "$res" == 1 ]] || ! grep -Fq "$expected" "$out" || ! grep -Eq '1 failed' "$out"; then tail -35 "$out";return 1;fi
-    echo "Observed predicted failure for $file"
-  else
-    if [[ "$res" != 0 ]]; then tail -40 "$out";return "$res"; fi
-    grep -E 'Tests +1 passed' "$out"
-  fi
-}
-apply_candidate s5BridgeTest
 for stage in upstream fixed withdrawn restored; do
   case "$stage" in
-    fixed|restored) apply_candidate s5Bridge;;
-    withdrawn) apply_candidate -s5Bridge;;
+    fixed|restored) node "$lab/ordered.mjs" revs1qa;;
+    withdrawn) node "$lab/ordered.mjs" -revs1qa;;
   esac
-  echo "STAGE catalog $stage $(git hash-object "$a")"
+  echo "STAGE $stage $(git hash-object "$p")"
   node node_modules/typescript/bin/tsc -b packages/host-runtime
-  check "catalog-$stage" node --expose-gc .lab/retained.mjs "$stage" 20
-  check "edges-$stage" node --expose-gc .lab/cache-edges.mjs "$stage"
-  check "spec-catalog-$stage" probe "$b" "does not revive expired" "$stage" "not to be"
+  node .lab/order.mjs "$stage"
+  if [[ "$stage" == upstream || "$stage" == withdrawn ]]; then
+    git diff --exit-code -- "${src[@]}"
+    if vtest "$t" > "$HOME/red.txt" 2>&1; then echo "regression not reproduced"; exit 1; fi
+    grep -Fq 'keeps unresolved steering ahead' "$HOME/red.txt"
+    grep -Eq '1 failed \| 5 passed' "$HOME/red.txt" || { tail -45 "$HOME/red.txt"; exit 1; }
+    echo "Confirmed the restart ordering assertion fails in isolation"
+  else
+    vtest "$t" "$qtest" "$steer"
+    node .lab/reservation-edges.mjs
+  fi
 done
-check catalog-regression vtest "$b" "$h/thread-list-aggregator.test.ts" "$h/external-thread-list.test.ts"
-apply_candidate -s5Bridge -s5BridgeTest
-git diff --exit-code -- "$a" "$b"
-apply_candidate rFoldT
-for stage in upstream fixed withdrawn restored; do
-  case "$stage" in
-    fixed|restored) apply_candidate s5Renderer;;
-    withdrawn) apply_candidate -s5Renderer;;
-  esac
-  echo "STAGE picker $stage $(git hash-object "$s")"
-  check "picker-$stage" node .lab/native-visibility.mjs "$stage"
-  check "spec-picker-$stage" probe "$t" "respects Desktop visibility" "$stage" "expected false to be true"
-done
-check picker-regression vtest "$t" "$e/renderer-binding-probe.test.ts" "$e/renderer-binding-probe-host-catalog.test.ts" "$e/renderer-agent-picker.test.ts" "$e/renderer-model-picker.test.ts" "$e/renderer-permission-mode-picker.test.ts" "$e/draft-selection-order.test.ts" "$e/agent-selection-state.test.ts"
-check build-renderer node node_modules/typescript/bin/tsc -b packages/renderer-extension
-apply_candidate s5Bridge s5BridgeTest
-echo 'BLOBS52'
-git hash-object "$s" "$t" "$a" "$b"
-git diff -U1 -- "$s" "$t" "$a" "$b"
-check prettier node node_modules/prettier/bin/prettier.cjs --check "$s" "$t" "$a" "$b"
-check lint node node_modules/eslint/bin/eslint.js "$s" "$a"
-check size node tools/check-file-size.mjs
-check diff git diff --check
-echo 'Hash validation for the Windows candidates'
-test "$(git hash-object "packages/renderer-extension/src/renderer-composer-dom.ts")" = "93c4685e310a811513cdc6f3678f003a8d37d19c"
-test "$(git hash-object "packages/renderer-extension/test/renderer-native-fit-wrapper.test.ts")" = "ff4ec88102a43064462d4fee358e6696eb8fb305"
-test "$(git hash-object "packages/host-runtime/src/shared-thread-bridge.ts")" = "f6ad52ad28d0f55bf2c44db44a04d5a7db4438b6"
-test "$(git hash-object "packages/host-runtime/test/shared-thread-bridge-list.test.ts")" = "2d5be39f5bde79339720200fe0357f065ca04ca6"
-exit "$failure"
+node node_modules/prettier/bin/prettier.cjs --write "$p" "$t"
+echo 'BLOBS53'
+git hash-object "$p" "$t"
+git diff -U1 -- "$p" "$t"
+node .lab/delivery-matrix.mjs after 10
+git diff --check
+node node_modules/prettier/bin/prettier.cjs --check "${src[@]}" "$t" "$steer"
+node node_modules/eslint/bin/eslint.js "${src[@]}"
+node tools/check-file-size.mjs
+vtest "$t" "$qtest" "$h/app-server-host.external-queue.test.ts" "$h/external-turn-steering.test.ts" "$h/app-server-host.queue-admission.test.ts" "$h/update-recovery-runner.test.ts" "$h/update-recovery-manifest.test.ts"
