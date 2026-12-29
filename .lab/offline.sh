@@ -28,16 +28,34 @@ rust_tests() {
   fi
   "$bin" --list | grep -E '(classif|launch_preferences|running_desktop|running_codex|launcher_is_current|windows_launch_attempt|windows_direct_is|reclassif|pref.*cli|startup_state|unmanaged_desktop|cli_help)' || true
 }
-node "$lab/guard.mjs" lmain lhelp lpref lconsole
+
+test "$RUNNER_OS" = Windows
 paths=(crates/launcher/src/main.rs crates/launcher/src/cli_help.rs crates/launcher/src/launch_preferences.rs docs/operations/codexhost-console.md)
-cp crates/launcher/src/launch_preferences.rs "$lab/preformat.rs"
-rustfmt --edition 2024 --config skip_children=true "${paths[@]:0:3}"
-git diff --stat
-diff -U2 "$lab/preformat.rs" crates/launcher/src/launch_preferences.rs || true
-echo CANDIDATE48
+for phase in baseline changed withdrawn restored; do
+  case "$phase" in
+    changed|restored) node "$lab/guard.mjs" lmain lhelp lpref lconsole;;
+    withdrawn) node "$lab/guard.mjs" -lmain -lhelp -lpref -lconsole;;
+  esac
+  echo "PHASE $phase"
+  if [[ "$phase" == changed || "$phase" == restored ]]; then
+    test "$(git hash-object crates/launcher/src/main.rs)" = "06c098469abb7c924acde37ebbf2843a90ab7b01" && echo "MATCH 06c098469abb7c924acde37ebbf2843a90ab7b01 crates/launcher/src/main.rs" || { git hash-object crates/launcher/src/main.rs; exit 1; }
+test "$(git hash-object crates/launcher/src/cli_help.rs)" = "4f7008171569c226a2869edb1491cf53c4aa8387" && echo "MATCH 4f7008171569c226a2869edb1491cf53c4aa8387 crates/launcher/src/cli_help.rs" || { git hash-object crates/launcher/src/cli_help.rs; exit 1; }
+test "$(git hash-object crates/launcher/src/launch_preferences.rs)" = "47bc06a6c484f3d7c9d9dd98ccf3e9c6285c2b17" && echo "MATCH 47bc06a6c484f3d7c9d9dd98ccf3e9c6285c2b17 crates/launcher/src/launch_preferences.rs" || { git hash-object crates/launcher/src/launch_preferences.rs; exit 1; }
+test "$(git hash-object docs/operations/codexhost-console.md)" = "b0c93857d15e21f59d252614fb0a281b73c9296e" && echo "MATCH b0c93857d15e21f59d252614fb0a281b73c9296e docs/operations/codexhost-console.md" || { git hash-object docs/operations/codexhost-console.md; exit 1; }
+  else
+    git diff --exit-code -- "${paths[@]}"
+  fi
+  cp "${paths[0]}" "$lab/frozen.rs"
+  node "$lab/guard-matrix.mjs"
+  rust_tests
+  "$bin" lab_conflict::independent_desktop_matrix --nocapture --test-threads=1
+  cp "$lab/frozen.rs" "${paths[0]}"
+done
+rustfmt --check --edition 2024 --config skip_children=true "${paths[@]:0:3}"
 git hash-object "${paths[@]}"
 rust_tests
 "$bin" launch_preferences:: cli_help:: default_desktop_routes_follow_preferences_and_available_entrypoints classifies_only_the_three_startup_states recorded_launcher_requires_an_inspectable_matching_executable windows_launch_attempt_state_preserves_store_identity_and_bounds_fallbacks windows_direct_is_opt_in_and_cannot_choose_a_portable_installation --test-threads=1
 cargo clippy --locked --offline --package codexhost-launcher --bin codexhost -- -D warnings
 
 node tools/check-file-size.mjs
+git diff --check
