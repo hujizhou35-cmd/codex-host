@@ -8,30 +8,49 @@ lab="$PWD/.lab"
 cd "$(cat .lab/snapshot-dir)"
 node scripts/apply-dependency-patches.mjs
 mkdir -p .lab
-p=packages/host-runtime/src/external-thread-queue.ts
-s=packages/host-runtime/src/external-thread-queue-store.ts
-e=packages/host-runtime/src/external-turn-steering.ts
-a=packages/host-runtime/src/app-server-host.ts
-t=packages/host-runtime/test/external-thread-queue-persistence.test.ts
-d=docs/architecture/external-thread-queue.md
-src=("$p" "$s" "$e" "$a")
-all=("${src[@]}" "$t" "$d")
-qtest=packages/host-runtime/test/external-thread-queue.test.ts
-test "$(git hash-object "$p")" = "7bae5a94c64e8e7946bb783d8a4db45df9ccb6f6"
+test -z "$(ip route show default)"
+q=packages/host-runtime/src/external-thread-queue.ts
+t=packages/host-runtime/test/external-thread-queue.test.ts
+p=packages/web-server/test/background-service.test.ts
+echo "Without and with PR 3419, test the original Web background listener"
+run_web() {
+  (cd packages/web-server && node --import tsx --test --test-name-pattern='^background HTTP publishes' "test/$1.test.ts")
+}
+control() {
+  for j in {1..10}; do
+    run_web background-service >"$HOME/w.txt" 2>&1 || { tail -42 "$HOME/w.txt"; exit 1; }
+    grep -Eq '^ok [[:digit:]]+ - background HTTP publishes' "$HOME/w.txt"
+  done
+  echo "BACKGROUND stable $1 10/10"
+}
+node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime packages/web-server
+control upstream
 node "$lab/merge-queue.mjs" equeue eqbase
-test "$(git hash-object "$p")" = "c222e84b2e9f327e9ca10d900e9d7022d06a5371"
-test "$(git hash-object "$qtest")" = "72ca29421e1ce2183747f395ae67ba923aa4fa99"
-git add "$p" "$qtest"
-cp "$lab/interrupt.mjs" "$lab/crash-matrix.mjs" .lab/
-node "$lab/durable.mjs" s1qa s1qs s1st nApp s1p s1doc
-node node_modules/prettier/bin/prettier.cjs --write "${src[@]}" "$t"
-git diff --stat
-git hash-object "${all[@]}"
-git diff -U1 -- "${src[@]}" "$t"
-node tools/check-file-size.mjs
-node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
-vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=1 --reporter=verbose "$@"; }
-h=packages/host-runtime/test
-node .lab/crash-matrix.mjs after 2
-vtest "$t" "$qtest" "$h/app-server-host.external-queue.test.ts" "$h/external-turn-steering.test.ts" "$h/app-server-host.queue-admission.test.ts"
-node node_modules/eslint/bin/eslint.js "${src[@]}"
+test "$(git hash-object "$q")" = "c222e84b2e9f327e9ca10d900e9d7022d06a5371"
+test "$(git hash-object "$t")" = "72ca29421e1ce2183747f395ae67ba923aa4fa99"
+node node_modules/typescript/bin/tsc -b packages/host-runtime
+control with-3419
+node "$lab/merge-queue.mjs" -equeue -eqbase
+node node_modules/typescript/bin/tsc -b packages/host-runtime
+git diff --exit-code -- "$q" "$t"
+for stage in upstream fixed withdrawn restored; do
+  case "$stage" in
+    fixed|restored) node "$lab/port-change.mjs" bg;;
+    withdrawn) node "$lab/port-change.mjs" -bg;;
+  esac
+  echo "STAGE $stage $(git hash-object "$p")"
+  (cd packages/web-server && node "$lab/competitor.mjs")
+  for j in {1..10}; do
+    if run_web lab-competitor >"$HOME/race.txt" 2>&1; then
+      [[ "$stage" == fixed || "$stage" == restored ]] || exit 1
+      grep -Eq '^ok [[:digit:]]+ - background HTTP publishes' "$HOME/race.txt"
+    else
+      [[ "$stage" == upstream || "$stage" == withdrawn ]] || { tail -36 "$HOME/race.txt"; exit 1; }
+      grep -Eq 'Web port [[:digit:]]+ is in use; use --port' "$HOME/race.txt" || { tail -36 "$HOME/race.txt"; exit 1; }
+    fi
+  done
+  echo "BACKGROUND contention $stage $(grep -E '(^ok |Web port [[:digit:]]+ is in use)' "$HOME/race.txt" |head -1) 10/10"
+done
+node node_modules/prettier/bin/prettier.cjs --check "$p"
+node node_modules/eslint/bin/eslint.js "$p"
+(cd packages/web-server && node --import tsx --test test/background-service.test.ts test/listen-port.test.ts)
