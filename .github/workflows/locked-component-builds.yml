@@ -2,25 +2,25 @@ name: Local path and status checks
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/lifecycle01.json']
+    paths: ['tools/component-checks/requests/lifecycle02.json']
 permissions:
   contents: read
 concurrency:
-  group: component-lifecycle-01-20261230
+  group: component-lifecycle-02-20261230
   cancel-in-progress: false
 jobs:
   check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(core): check update status lifetime and local path lookups'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(core): use canonical directory identity for the Windows project scan'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 9
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 1
       matrix:
-        os: [windows-2025, ubuntu-24.04]
-        sample: [poll, paths, folders]
+        os: [windows-2025]
+        sample: [folders]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/lifecycle01.json
+          file=tools/component-checks/requests/lifecycle02.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
           python -I -u tools/component-checks/local-lifecycle.py '${{ matrix.sample }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

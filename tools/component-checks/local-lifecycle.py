@@ -2,7 +2,7 @@
 import hashlib,json,os,sys,time,tempfile,subprocess,platform,pathlib,shutil
 from pathlib import Path
 category=sys.argv[1]
-plan=json.loads(Path("tools/component-checks/requests/lifecycle01.json").read_bytes())
+plan=json.loads(Path("tools/component-checks/requests/lifecycle02.json").read_bytes())
 base=plan["source"]
 assert base=="258f5c804ff9f31ddce4daa9cfd39ce809f6725d" and category in plan["sets"]
 assert os.environ.get("GITHUB_REPOSITORY")=="hujizhou35-cmd/codex-host" and os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted"
@@ -10,7 +10,11 @@ work=Path("product").resolve()
 out=Path("proof")
 out.mkdir(exist_ok=True)
 tmp=Path(tempfile.mkdtemp(prefix="build-only-"))
+raw=tmp
+tmp=raw.resolve(strict=True)
+assert raw.samefile(tmp) and raw.parent.samefile(tmp.parent) and tmp.is_dir() and not raw.is_symlink()
 windows=os.name=="nt"
+assert windows and category=="folders"
 env={k:os.environ[k] for k in ("PATH","PATHEXT","SystemRoot","WINDIR","ComSpec","LANG","NUMBER_OF_PROCESSORS","PROCESSOR_ARCHITECTURE","ProgramFiles","ProgramFiles(x86)","ProgramData","SystemDrive","USERDOMAIN") if k in os.environ}
 env.update(HOME=str(tmp),USERPROFILE=str(tmp),TMPDIR=str(tmp),TMP=str(tmp),TEMP=str(tmp),CI="true",APPDATA=str(tmp/"roam"),
            LOCALAPPDATA=str(tmp/"local"),CODEX_HOME=str(tmp/"empty"),CODEXHOST_DATA_DIR=str(tmp/"empty-host"),CODEXHOST_TELEMETRY="0",DO_NOT_TRACK="1",
