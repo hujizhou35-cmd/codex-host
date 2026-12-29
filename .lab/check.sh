@@ -19,6 +19,11 @@ set -euo pipefail
     test "$(git hash-object packages/host-runtime/test/app-server-host-fixture.ts)" = "31be88e0f1786893890daad2667cdc7695363f65" && echo "Verified 31be88e0f1786893890daad2667cdc7695363f65 packages/host-runtime/test/app-server-host-fixture.ts" || exit 1
     test "$(git hash-object packages/host-runtime/test/app-server-host.thread-commands.test.ts)" = "9fcf946ddb2ddf48a1cae12239a8aed33d2a4779" && echo "Verified 9fcf946ddb2ddf48a1cae12239a8aed33d2a4779 packages/host-runtime/test/app-server-host.thread-commands.test.ts" || exit 1
     test "$(git hash-object packages/host-runtime/src/external-turn-steering.ts)" = "0c4db5600d9ddb3143812c9514ee93d33db34aab" && echo "Verified 0c4db5600d9ddb3143812c9514ee93d33db34aab packages/host-runtime/src/external-turn-steering.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/ch-harness-catalog.ts)" = "75d0eb71f99db89b10230152397f3c4b7e5977ac" && echo "Verified 75d0eb71f99db89b10230152397f3c4b7e5977ac packages/web-server/src/ch-harness-catalog.ts" || exit 1
+    test "$(git hash-object packages/web-server/test/ch-harness-catalog.test.ts)" = "3868ef7908ba63121a484473598642fd54e26469" && echo "Verified 3868ef7908ba63121a484473598642fd54e26469 packages/web-server/test/ch-harness-catalog.test.ts" || exit 1
+    test "$(git hash-object packages/web-server/test/support/ch-host.ts)" = "6a613714ff7b3d3a8cbfc2f2058bbdce753e3c94" && echo "Verified 6a613714ff7b3d3a8cbfc2f2058bbdce753e3c94 packages/web-server/test/support/ch-host.ts" || exit 1
+    test "$(git hash-object packages/web-server/test/support/native-codex.ts)" = "05d4a0d6ca07b58b9f610d84ff99615b9f89d702" && echo "Verified 05d4a0d6ca07b58b9f610d84ff99615b9f89d702 packages/web-server/test/support/native-codex.ts" || exit 1
+    test "$(git hash-object packages/web-server/test/support/ch-channel.ts)" = "f095dc6a84bff9dfe47e2e83b1c5eeb56fdaec6c" && echo "Verified f095dc6a84bff9dfe47e2e83b1c5eeb56fdaec6c packages/web-server/test/support/ch-channel.ts" || exit 1
 if [[ "$RUNNER_OS" == Linux ]]; then
   # No external network (even for child programs) while building or testing.
   exec sudo unshare --net -- bash -c 'set -eu; ip link set lo up; exec setpriv --reuid="$1" --regid="$2" --clear-groups env -i PATH="$3" HOME="$4" TMPDIR="$4" CI=true RUNNER_OS=Linux bash .lab/offline.sh' lab "$(id -u)" "$(id -g)" "$PATH" "$(mktemp -d)"
