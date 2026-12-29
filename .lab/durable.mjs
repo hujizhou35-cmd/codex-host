@@ -100,7 +100,7 @@ const changes={
       ],
       [
         "        if (failureReason) throw failureReason;\n        if (await this.admission?.sharedHarnessDisabled(thread))",
-        "        if (failureReason) throw failureReason;\n        if (beforeDelivery) {\n          try {\n            await beforeDelivery();\n          } catch {\n            throw new ExternalSteerError(-32074, \"Cannot persist queued input before steering\", true);\n          }\n        }\n        if (await this.admission?.sharedHarnessDisabled(thread))"
+        "        if (failureReason) throw failureReason;\n        if (beforeDelivery) {\n          try {\n            await beforeDelivery();\n          } catch {\n            throw new ExternalSteerError(-32074, \"Cannot save queued input before steering\", true);\n          }\n        }\n        if (await this.admission?.sharedHarnessDisabled(thread))"
       ]
     ]
   ],
@@ -128,6 +128,15 @@ const changes={
       [
         "- 队列只存在于 Host 进程内存，Host 重启后丢失；Harness Session 不持有排队输入。Web 的 `turn/start { delivery: \"queue\" }` 与 Desktop 的 `thread/queue/add` 写入同一队列。",
         "- 主 Host 配置文件持久化时，Web 的 `turn/start { delivery: \"queue\" }` 与 Desktop 的 `thread/queue/add` 写入同一队列。普通重启暂停恢复的队列。允许自动继续的更新重启仍须检查每项的自动启动限制。未配置持久化的队列只保留在进程内。\n- 引导已排队的消息时，Host 在交付前先将该条目以禁止自动启动的状态保存到所属 Thread 的队列文件。保存失败时不交付。若进程在确认写回前退出，恢复的消息保留原编号，需人工核对是否已送达。确认接受后移除，明确拒绝后恢复原状态。"
+      ]
+    ]
+  ],
+  "qsteer": [
+    "packages/host-runtime/test/external-turn-steering.test.ts",
+    [
+      [
+        "  it(\"retains an unknown receipt so retrying the same identity cannot send it twice\", async () => {",
+        "  it(\"waits for persistence and releases a failed steering reservation\", async () => {\n    const f = fixture();\n    f.thread.session.capabilities.steer = true;\n    const saved = Promise.withResolvers<void>();\n    const send = () =>\n      f.coordinator.run(f.thread, f.params, f.start, f.insert, undefined, () => saved.promise);\n    const first = send();\n    expect(send()).toBe(first);\n    await Promise.resolve();\n    expect(f.insert).not.toHaveBeenCalled();\n    saved.reject(new Error(\"private queue path\"));\n    await expect(first).rejects.toMatchObject({\n      code: -32074,\n      message: \"Cannot save queued input before steering\",\n      notStarted: true,\n    });\n    expect(f.coordinator.hasPending()).toBe(false);\n    expect(f.insert).not.toHaveBeenCalled();\n    expect(f.execute).not.toHaveBeenCalled();\n    await expect(\n      f.coordinator.run(f.thread, f.params, f.start, f.insert, undefined, async () => {}),\n    ).resolves.toMatchObject({ delivery: \"activeTurn\" });\n    expect(f.insert).toHaveBeenCalledOnce();\n  });\n\n  it(\"retains an unknown receipt so retrying the same identity cannot send it twice\", async () => {"
       ]
     ]
   ]
