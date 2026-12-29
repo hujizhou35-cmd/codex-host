@@ -5,7 +5,7 @@ import { expect,it,vi } from "vitest";
 import { ExternalThreadQueue } from "../src/external-thread-queue.js";
 import { FileExternalThreadQueueStore } from "../src/external-thread-queue-store.js";
 import { createFixture,closeFixture,stopFixture,startPiThread,startPiTurn,writeRequest } from "./lab-host-fixture.js";
-import { FakeHarnessAdapter } from "@codexhost/harness-adapter/testing";
+import { FakeHarnessAdapter, FakeHarnessSession } from "@codexhost/harness-adapter/testing";
 import { harnessIdSchema } from "@codexhost/shared-contracts";
 
 const text=(text:string)=>[{type:"text",text}];
@@ -56,6 +56,14 @@ it.each(Array.from({length:10},(_,i)=>i))("resubmitting an unacknowledged queue 
   expect(saved.some(r=>r.threadId===threadId && r.items.length===1 && r.items[0].id===id)).toBe(true);
   const adapter = new FakeHarnessAdapter(harnessIdSchema.parse("pi"));
   adapter.readSnapshot = vi.fn(async () => ({ ok:true as const, value:{turns:[]} }));
+  const calls:any[]=[];
+  vi.spyOn(adapter,"open").mockImplementation(async input=>{
+    if(input.kind!=="resume")throw Error("expected session resume");
+    const restored=new FakeHarnessSession(adapter.harnessId,adapter.catalog,undefined,input.nativeRef);
+    calls.push(vi.spyOn(restored,"execute"));
+    adapter.sessions.push(restored);
+    return {ok:true,value:restored};
+  });
   const fixture=createFixture({
     mappingStoreDirectory:first.mappingStoreDirectory,
     externalAdapters:new Map([["pi",adapter]]),
@@ -67,14 +75,18 @@ it.each(Array.from({length:10},(_,i)=>i))("resubmitting an unacknowledged queue 
     // runs later. Exercise the real desktop path which only starts after it finishes.
     writeRequest(fixture.desktopInput,{id:103,method:"thread/queue/list",params:{threadId}});
     const loaded=await fixture.collector.waitFor(m=>m.id===103,5000);
+    if(loaded.error) console.log("PROBE load error",loaded.error);
     expect(loaded).not.toHaveProperty("error");
     const before=(loaded.result as any).data;
     expect(before.map((v:any)=>v.id)).toEqual([id]);
     writeRequest(fixture.desktopInput,{id:104,method:"thread/queue/add",params:req});
     const replay:any=await fixture.collector.waitFor(m=>m.id===104,5000);
+    if(replay.error) console.log("PROBE replay error",replay.error);
     expect(replay).not.toHaveProperty("error");
     const after=await list();
     console.log("HOST replay before/after",before.length,after.length,"stable receipt",replay.result?.queuedSubmission?.id===id);
+    expect(calls).toHaveLength(1);
+    expect(calls.flatMap(m=>m.mock.calls).filter(([c])=>c.type==="turn.start")).toHaveLength(0);
     expect(fixture.collector.messages.filter(m=>m.method==="turn/started")).toEqual([]);
     expect(replay.result.queuedSubmission.id).toBe(id);
     expect(after.map((v:any)=>v.id)).toEqual([id]);
