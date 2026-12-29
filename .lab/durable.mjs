@@ -62,7 +62,7 @@ const changes={
       ],
       [
         "    if (!state || state.items.length === 0) {\n      this.#persistence.save(threadId, null);\n      return;\n    }\n    this.#persistence.save(\n      threadId,\n      this.#buildPersistedRecord(threadId, state.items, state.pausedReason),\n    );",
-        "    const record = this.#buildPersistedRecord(threadId, state?.items ?? [], state?.pausedReason ?? null);\n    this.#persistence.save(threadId, record.items.length ? record : null);"
+        "    const record = this.#buildPersistedRecord(\n      threadId,\n      state?.items ?? [],\n      state?.pausedReason ?? null,\n    );\n    this.#persistence.save(threadId, record.items.length ? record : null);"
       ]
     ]
   ],
@@ -88,7 +88,7 @@ const changes={
       ],
       [
         "      const result = this.#deliver(thread, input, start, insert, beforeQueueAdvance);",
-        "      const result = this.#deliver(thread, input, start, insert, beforeQueueAdvance, beforeDelivery);"
+        "      const result = this.#deliver(\n        thread,\n        input,\n        start,\n        insert,\n        beforeQueueAdvance,\n        beforeDelivery,\n      );"
       ],
       [
         "    beforeQueueAdvance: (() => void) | undefined,\n  ): Promise<ExternalSteerStarted> {\n    const delivery =",
@@ -96,11 +96,11 @@ const changes={
       ],
       [
         "      if (typeof candidate === \"string\" && !this.admission) return deliver(candidate);",
-        "      if (typeof candidate === \"string\" && !this.admission && !beforeDelivery) return deliver(candidate);"
+        "      if (typeof candidate === \"string\" && !this.admission && !beforeDelivery)\n        return deliver(candidate);"
       ],
       [
         "        if (failureReason) throw failureReason;\n        if (await this.admission?.sharedHarnessDisabled(thread))",
-        "        if (failureReason) throw failureReason;\n        if (beforeDelivery) await beforeDelivery();\n        if (await this.admission?.sharedHarnessDisabled(thread))"
+        "        if (failureReason) throw failureReason;\n        if (beforeDelivery) {\n          try {\n            await beforeDelivery();\n          } catch {\n            throw new ExternalSteerError(-32074, \"Cannot persist queued input before steering\", true);\n          }\n        }\n        if (await this.admission?.sharedHarnessDisabled(thread))"
       ]
     ]
   ],
