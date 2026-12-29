@@ -43,6 +43,15 @@ const changes={
         "    rpc.routeSessions(async (method, args, next) => {\n      if (method === WATCH_SETS_LIST_METHOD || method === \"codexhost/projectNotes\") return next();"
       ]
     ]
+  ],
+  "s9groups": [
+    "packages/web-server/src/groups.ts",
+    [
+      [
+        "  /** Cached sidebar member visibility across local and remote group rooms. */",
+        "  /** Sensitive reads must not rely on having received every invalidation. */\n  async refreshLocalSidebarVisibility(): Promise<WebGroupsSidebarVisibility | undefined> {\n    const seq = this.visibility.beginRead();\n    const rooms = await this.readLocalRooms();\n    if (rooms === undefined) return undefined;\n    this.visibility.applyLocal(seq, rooms);\n    return this.visibility.snapshot();\n  }\n\n  /** Cached sidebar member visibility across local and remote group rooms. */"
+      ]
+    ]
   ]
 };
 for(const choice of process.argv.slice(2)){
