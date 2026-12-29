@@ -1,4 +1,5 @@
-import {it,expect} from "vitest";
+import {it,expect,vi} from "vitest";
+import {open,readFile,readdir} from "node:fs/promises";
 import {PassThrough} from "node:stream";
 import {mkdirSync, mkdtempSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
@@ -26,7 +27,7 @@ function home(){
   }
   return root;
 }
-it.each(Array.from({length:5},()=>["direct","host","host","direct"]).flat())("real offline app server %s",async mode=>{
+it.each(Array.from({length:5},()=>["direct","ordinary","host","host","ordinary","direct"]).flat())("real offline app server %s",async mode=>{
   const root=home();
   const official=spawnOfficialAppServerConnection({
     stockCodexPath:process.env.LAB_BIN!,arguments:["app-server"],cwd:root,
@@ -35,6 +36,7 @@ it.each(Array.from({length:5},()=>["direct","host","host","direct"]).flat())("re
   });
   const delayed=new PassThrough(), arrivals=new Map<string,number>();
   let hold:string|undefined,release:undefined|(()=>void),partial="";
+  let configReplies=0;
   const ready=Promise.withResolvers<void>();
   official.stdout.setEncoding("utf8");
   official.stdout.on("data",chunk=>{
@@ -43,6 +45,7 @@ it.each(Array.from({length:5},()=>["direct","host","host","direct"]).flat())("re
       const n=partial.indexOf("\n"),line=partial.slice(0,n);partial=partial.slice(n+1);
       if(!line.trim())continue;
       const message=JSON.parse(line);
+      if(message.result?.config)configReplies++;
       const id=message.result?.thread?.id;
       if(id)arrivals.set(id,(arrivals.get(id)??0)+1);
       if(hold && id===hold && !release){
@@ -52,7 +55,7 @@ it.each(Array.from({length:5},()=>["direct","host","host","direct"]).flat())("re
   });
   official.stdout.on("end",()=>delayed.end());
   const proxy={...official,stdout:delayed};
-  const f=mode==="host"?createFixture({createOfficialConnection:()=>proxy}):undefined;
+  const f=mode!=="direct"?createFixture({createOfficialConnection:()=>proxy}):undefined;
   if(!f) official.stderr.resume();
   const input=f?.desktopInput??official.stdin;
   const out=f?.collector??new JsonLineCollector(delayed);
@@ -68,66 +71,72 @@ it.each(Array.from({length:5},()=>["direct","host","host","direct"]).flat())("re
     if(f)await f.ready;
     await rpc("initialize",{clientInfo:{name:"offline_probe",title:"Offline probe",version:"1"},capabilities:{experimentalApi:true}});
     writeRequest(input as any,{method:"initialized",params:{}});
-    const summary=await rpc("thread/read",{threadId:ids[0]});
-    const explicit=await rpc("thread/read",{threadId:ids[0],includeTurns:false});
-    expect(summary.thread.id).toBe(ids[0]);
-    expect(summary.thread.turns).toEqual([]);
-    expect(summary.thread.turns).toEqual(explicit.thread.turns);
-    console.log("REAL",mode,"omitted/false",summary.thread.status.type,explicit.thread.status.type,summary.thread.turns.length,explicit.thread.turns.length);
-    const read=async (id:string)=>{
-      const r=await rpc("thread/read",{threadId:id,includeTurns:true});
-      expect(r.thread.id).toBe(id);
-      const content=JSON.stringify(r.thread.turns);
-      expect(content).toContain("fixture-"+id.slice(-2)+"-marker-1");
-      expect(content).toContain("fixture-"+id.slice(-2)+"-marker-3");
-      return Buffer.byteLength(content);
-    };
-    const measure=async (title:string,scope:string[])=>{
-      const before=Array.from(arrivals.values()).reduce((n,v)=>n+v,0);
-      const start=performance.now();
-      const sizes=await Promise.all(scope.map(read));
-      const count=Array.from(arrivals.values()).reduce((n,v)=>n+v,0)-before;
-      console.log("METRIC",mode,title,count,sizes.reduce((n,v)=>n+v,0),Math.round(100*(performance.now()-start))/100);
-      expect(sizes).toHaveLength(scope.length);
-    };
-    await measure("cold-fields",ids);
-    console.log("REAL",mode,"five histories matched");
-    hold=ids[0];
-    const first=read(hold);void first.catch(()=>{});
-    await Promise.race([ready.promise,first.then(()=>{throw Error("missed gate")})]);
-    await Promise.all([...ids.slice(1).map(read),rpc("config/read",{includeLayers:false})]);
-    expect(out.messages.some(m=>m.id===9)).toBe(false);
-    console.log("REAL",mode,"B-E and config all complete before release of A");
-    release!();hold=undefined;
-    await first;
-    for(const method of ["thread/turns/list","thread/items/list"]){
-      let r;
-      try{r=await rpc(method,{threadId:ids[2],limit:1});}
-      catch(err){
-        if(method==="thread/items/list" && (err as Error).message==="thread/items/list -32601 thread/items/list is not supported yet"){
-          console.log("REAL",mode,"items-list UNSUPPORTED -32601");
-          continue;
-        }
-        throw err;
+    const store=f?.mappingStore as any;
+    const delegationId="019421e9-0a00-7000-8000-000000000007";
+    const paused=Promise.withResolvers<void>();
+    let entered=false,settled=false,spy:any,writing:Promise<any>|undefined;
+    const sendEvent=(phase:string)=>delayed.write(JSON.stringify({method:"turn/"+phase,params:{threadId:ids[0],turn:{id:"notice-a",status:phase==="started"?"inProgress":"completed",items:[]}}})+"\n");
+    try{
+      if(mode==="host"){
+        await store.createDelegation({delegationId,parentHostThreadId:"parent",childHostThreadId:ids[0],sourceHarnessId:"codex",targetHarnessId:"codex",status:"running",taskDigest:"a".repeat(64)});
       }
-      expect(r.data.length).toBe(1);
-      expect(r.nextCursor).toBeTruthy();
-      const r2=await rpc(method,{threadId:ids[2],limit:1,cursor:r.nextCursor});
-      expect(r2.data.length).toBe(1);
-      const entry=(v:any)=>method==="thread/items/list"?v.data[0].item:v.data[0];
-      expect(entry(r).id).toBeTruthy();
-      expect(entry(r2).id).toBeTruthy();
-      expect(entry(r2).id).not.toBe(entry(r).id);
-      expect(JSON.stringify(entry(r))).toContain("fixture-03-marker");
-      expect(JSON.stringify(entry(r2))).toContain("fixture-03-marker");
-      console.log("REAL",mode,method,"2 pages verified");
+      sendEvent("started");
+      await out.waitFor(m=>m.method==="turn/started",4000);
+      if(f){
+        const handle=await open(path.join(f.mappingStoreDirectory,"sync-probe"),"w");
+        const proto=Object.getPrototypeOf(handle);
+        await handle.close();
+        const realSync=proto.sync;
+        const dir=path.join(f.mappingStoreDirectory,"sections");
+        spy=vi.spyOn(proto,"sync").mockImplementationOnce(async function(this:any){
+          const temp=(await readdir(dir)).find(n=>n.startsWith("definitions.json.tmp-"));
+          if(!temp||JSON.parse(await readFile(path.join(dir,temp),"utf8")).sections[0]?.name!=="Synthetic section")throw Error("missing section");
+          entered=true;await paused.promise;return realSync.call(this);
+        });
+        writing=store.createSectionDefinition({id:"probe",name:"Synthetic section",appearance:null}).then((v:any)=>{settled=true;return v;});
+        void writing?.catch(()=>{});
+        await vi.waitFor(()=>expect(entered).toBe(true),{timeout:2500,interval:4});
+      }
+      let statusCall:any;
+      if(mode==="host")statusCall=vi.spyOn(store,"setDelegationStatus");
+      sendEvent("completed");
+      if(statusCall)await vi.waitFor(()=>expect(statusCall).toHaveBeenCalledWith(delegationId,"completed"),{interval:2,timeout:2500});
+      const startCfg=configReplies;
+      const before=ids.slice(1).map(id=>arrivals.get(id)??0);
+      const targets=ids.slice(1);
+      const readers=targets.map(async id=>{
+        const data=await rpc("thread/read",{threadId:id,includeTurns:true});
+        expect(data.thread.id).toBe(id);
+        const content=JSON.stringify(data.thread.turns);
+        expect(content).toContain("fixture-"+id.slice(-2)+"-marker-1");
+        expect(content).toContain("fixture-"+id.slice(-2)+"-marker-3");
+      });
+      const all=Promise.all([...readers,rpc("config/read",{includeLayers:false})]);void all.catch(()=>{});
+      await vi.waitFor(()=>{
+        expect(targets.every((id,i)=>(arrivals.get(id)??0)===before[i]+1)).toBe(true);
+        expect(configReplies).toBeGreaterThan(startCfg);
+      },{interval:8,timeout:4500});
+      let timer:any;
+      await Promise.race([all,new Promise<void>(resolve=>timer=setTimeout(resolve,1300))]);clearTimeout(timer);
+      const delivered=out.messages.filter(m=>typeof m.id==="number"&&m.id>=2&&m.id<=6).length;
+      if(f)expect(settled).toBe(false);
+      const stored=mode==="host"?(await store.getDelegation(delegationId)).status:"n/a";
+      console.log("HYBRID",mode,"source=5 client="+delivered,"status="+stored);
+      paused.resolve();await all;
+      if(f){
+        expect((await writing).name).toBe("Synthetic section");
+        expect((await store.listSectionDefinitions())[0].id).toBe("probe");
+      }
+      if(mode==="host")expect((await store.getDelegation(delegationId)).status).toBe("completed");
+      await out.waitFor(m=>m.method==="turn/completed",3000);
+      for(let id=2;id<=6;id++)expect(out.messages.filter(m=>m.id===id)).toHaveLength(1);
+      expect(delivered).toBe(5);
+      if(mode==="host")expect(stored).toBe("completed");
+    }finally{
+      paused.resolve();
+      spy?.mockRestore();
+      await writing;
     }
-    await measure("single",[ids[0]]);
-    await measure("five-same",Array.from({length:5},()=>ids[0]));
-    await measure("five-warm",[...ids].reverse());
-    const empty=await rpc("thread/turns/list",{threadId:"019421e9-0a00-7000-8000-000000000006",limit:1});
-    expect(empty.data).toEqual([]);
-    console.log("REAL",mode,"separate paginated fixture without projections is empty");
   }finally{
     if(hold)release?.();
     if(f)await stopFixture(f);else official.close();
