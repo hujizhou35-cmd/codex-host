@@ -1,18 +1,18 @@
-name: Session package checks
+name: Window and routing checks
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/compatible04.json']
+    paths: ['tools/component-checks/requests/desktop01.json']
 permissions:
   contents: read
 concurrency:
-  group: component-contracts-04-20261229
+  group: component-contracts-windows-01-20261229
   cancel-in-progress: false
 jobs:
   check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(contracts): isolate loader startup and record numeric assertion locations'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(desktop): validate window, navigation and message ownership contracts'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 19
     strategy:
@@ -43,7 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/compatible04.json
+          file=tools/component-checks/requests/desktop01.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
           python -I -u tools/component-checks/contracts.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
