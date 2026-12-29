@@ -16,8 +16,8 @@ set -euo pipefail
     test "$(git hash-object packages/host-runtime/src/external-thread-queue.ts)" = "0e982f0b7ecb51eecf40bd281ae82564a67f0ab7" && echo "Verified 0e982f0b7ecb51eecf40bd281ae82564a67f0ab7 packages/host-runtime/src/external-thread-queue.ts" || exit 1
     test "$(git hash-object packages/host-runtime/src/official-app-server-connection.ts)" = "2cdd86cfab25dace1dcae10de5d44ab762e8c197" && echo "Verified 2cdd86cfab25dace1dcae10de5d44ab762e8c197 packages/host-runtime/src/official-app-server-connection.ts" || exit 1
   mkdir -p .lab/vendor
-  archive=$(npm pack "@openai/codex@0.180.0-linux-x64" --ignore-scripts --silent --pack-destination .lab/vendor)
-  test "$archive" = openai-codex-0.180.0-linux-x64.tgz
+  archive=$(npm pack "@openai/codex@0.180.0-win32-x64" --ignore-scripts --silent --pack-destination .lab/vendor)
+  test "$archive" = openai-codex-0.180.0-win32-x64.tgz
   sha256sum ".lab/vendor/$archive"
   tar -xzf ".lab/vendor/$archive" -C .lab/vendor
 if [[ "$RUNNER_OS" == Linux ]]; then
@@ -26,6 +26,7 @@ if [[ "$RUNNER_OS" == Linux ]]; then
 elif [[ "$RUNNER_OS" == Windows ]]; then
   # Restrict the standalone Node interpreter in the ephemeral VM, never the runner service.
   pwsh -NoProfile -Command '$ErrorActionPreference="Stop"; $p=(Get-Command node.exe).Source; New-NetFirewallRule -DisplayName "Offline JS fixture" -Program $p -Direction Outbound -Action Block -Profile Any | Out-Null; if (Get-NetFirewallProfile | Where-Object {$_.Enabled -ne $true}) { throw "Network isolation unavailable" }'
+  pwsh -NoProfile -NonInteractive -Command '$ErrorActionPreference="Stop"; $bins=Get-ChildItem -File -Recurse -LiteralPath .lab/vendor/package -Filter *.exe; if ((@($bins | Where-Object Name -eq "codex.exe")).Count -ne 1){throw "official executable missing"}; foreach($bin in $bins){New-NetFirewallRule -DisplayName "Offline native fixture" -Program $bin.FullName -Direction Outbound -Action Block -Profile Any | Out-Null}; if ((@(Get-NetFirewallRule -DisplayName "Offline native fixture" | Where-Object { $_.Enabled -eq "True" -and $_.Action -eq "Block" })).Count -lt @($bins).Count){throw "offline guard unavailable"}'
   unset GITHUB_TOKEN GH_TOKEN NODE_AUTH_TOKEN NPM_TOKEN
   export HOME="$(mktemp -d)"
   export USERPROFILE="$(cygpath -w "$HOME")" HOME="$(cygpath -w "$HOME")"
