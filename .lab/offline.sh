@@ -5,41 +5,55 @@ mkdir -p "$CODEX_HOME" "$CODEXHOST_DATA_DIR"
 node -v
 export NO_COLOR=1
 lab="$(mktemp -d)"
-cp .lab/*.{mjs,ts,sh} "$lab/"
+cp .lab/*.{mjs,ts,sh,tsx,css} "$lab/"
 cd "$(cat .lab/snapshot-dir)"
 
 mkdir -p .lab
 
-test "$RUNNER_OS" = Windows
-cp "$lab/queued-replay.mjs" "$lab/idle-matrix.mjs" .lab/
-p=packages/host-runtime/src/app-server-host.ts; q=packages/host-runtime/src/external-thread-queue.ts; t=packages/host-runtime/test/app-server-host.external-queue.test.ts; d=docs/architecture/external-thread-queue.md
-node "$lab/idle-merged.mjs" iqtest iqdoc
-node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
-vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=1 --reporter=verbose "$@"; }
-h=packages/host-runtime/test
+test -z "$(ip route show default)"
 
-fmt() { node node_modules/prettier/bin/prettier.cjs "$@"; }
-fmt --write "$t"
-for stage in upstream fixed withdrawn restored; do
-  case "$stage" in
-    fixed|restored) node "$lab/idle-merged.mjs" iqhost iqqa; fmt --write "$p" "$q";;
-    withdrawn) git restore --worktree -- "$p" "$q"; git diff --exit-code -- "$p" "$q";;
-  esac
-  echo "STAGE $stage"
-  git hash-object "$p" "$q" "$t" "$d"
-  if [[ "$stage" == fixed ]]; then echo BLOBS70; git hash-object "$p" "$q" "$t" "$d"; git diff -U1 -- "$p" "$q" "$t" "$d"; fi
-  node node_modules/typescript/bin/tsc -b packages/host-runtime
-  if [[ "$stage" == upstream || "$stage" == withdrawn ]]; then
-    if vtest "$t" -t "protects a queued start" > "$HOME/red.txt" 2>&1; then echo "no red"; exit 1; fi
-    tail -38 "$HOME/red.txt"
-    grep -Eq '3 failed' "$HOME/red.txt" || exit 1
-  else
-    vtest "$t" -t "protects a queued start"
+u=apps/web-ui/packages/client/ui-codexhost/src/client
+files=(apps/web-ui/packages/client/ui-codexhost/src/client/index.ts apps/web-ui/packages/client/ui-codexhost/src/client/api.ts apps/web-ui/packages/client/ui-codexhost/src/client/locales/en.json apps/web-ui/packages/client/ui-codexhost/src/client/locales/zh.json docs/product/standalone-web.md apps/web-ui/packages/client/ui-codexhost/src/client/project-notes.tsx apps/web-ui/packages/client/ui-codexhost/src/client/ProjectNotesDialog.tsx apps/web-ui/packages/client/ui-codexhost/src/client/ProjectNotesDialog.module.css)
+node node_modules/typescript/bin/tsc -b packages/shared-contracts
+cat > .lab/notes-tsconfig.json <<'CONFIG'
+{"extends":"../apps/web-ui/tsconfig.base.json","compilerOptions":{"types":["node","react","react-dom","vite/client"],"resolveJsonModule":true},"files":["../apps/web-ui/packages/client/ui-codexhost/src/client/index.ts","../apps/web-ui/packages/client/ui-codexhost/src/client/../css-modules.d.ts"]}
+CONFIG
+check_types() {
+  if node --max-old-space-size=4660 node_modules/typescript/bin/tsc --pretty false -p .lab/notes-tsconfig.json > "$HOME/$1.types" 2>&1; then echo "UI_TYPES $1 ok"; else
+    echo "UI_TYPES $1 failures in dependency graph"
+    grep -c 'error TS' "$HOME/$1.types" || true
+    head -3 "$HOME/$1.types"
+    grep -E 'ui-codexhost/src/client/(project-notes|ProjectNotesDialog|api.ts|index.ts)' "$HOME/$1.types" | head -20 || true
+    return 1
   fi
-  node .lab/idle-matrix.mjs "$stage" 10 manual-unknown-update manual-defer-update
-done
+}
+check_types baseline || echo 'BASELINE_TYPE_ERRORS'
+node "$lab/project-ui.mjs" zs6UIndex s7api zs7en zs7zh zs9wd
+cp "$lab/project-notes.tsx" "$lab/ProjectNotesDialog.tsx" "$lab/ProjectNotesDialog.module.css" "$u/"
+git add -N -- apps/web-ui/packages/client/ui-codexhost/src/client/project-notes.tsx apps/web-ui/packages/client/ui-codexhost/src/client/ProjectNotesDialog.tsx apps/web-ui/packages/client/ui-codexhost/src/client/ProjectNotesDialog.module.css
+node node_modules/prettier/bin/prettier.cjs --write "$u"/{project-notes.tsx,ProjectNotesDialog.tsx,ProjectNotesDialog.module.css,api.ts,index.ts}
+echo BLOBS71
+git hash-object "${files[@]}"
+git diff --no-color -U1 -- "${files[@]}"
+echo ENDDIFF71
 git diff --check
-fmt --check "$p" "$q" "$t"
-node node_modules/eslint/bin/eslint.js "$p" "$q"
-node tools/check-file-size.mjs
-vtest "$t" "$h"/external-thread-queue*.test.ts "$h/app-server-host.queue-admission.test.ts" "$h/app-server-host.command-steering.test.ts" "$h/app-server-host.thread-commands.test.ts" "$h/external-turn-steering.test.ts" "$h/update-recovery-runner.test.ts" "$h/update-recovery-manifest.test.ts"
+bad=0
+step() {
+  local name="$1"; shift
+  echo "::group::$name"
+  local status=0
+  "$@" || status=$?
+  echo "STEP $name $status"
+  echo "::endgroup::"
+  if [[ "$status" != 0 ]]; then bad=1; fi
+}
+step fmt node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
+step source node node_modules/eslint/bin/eslint.js "$u"/{project-notes.tsx,ProjectNotesDialog.tsx,api.ts,index.ts}
+step i18n npm run check:i18n
+step style node tools/check-ui-style.mjs
+step size node tools/check-file-size.mjs
+step bounds node tools/check-boundaries.mjs
+step types check_types revised
+diff -u "$HOME/baseline.types" "$HOME/revised.types" | grep -E '^[-+][^-+]' | head -30 || true
+step demo node .lab/project-demo.mjs
+exit "$bad"
