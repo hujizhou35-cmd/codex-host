@@ -1,0 +1,36 @@
+name: Isolated regression checks
+# A deliberate request commit on the lab branch only. No scheduled, main, or PR runs.
+on:
+  push:
+    branches: ["lab/isolated-checks"]
+    paths: [".lab/request"]
+permissions:
+  contents: read
+concurrency:
+  group: isolated-checks
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'hujizhou35-cmd/codex-host' && (startsWith(github.event.head_commit.message, 'lab-linux: ') || startsWith(github.event.head_commit.message, 'lab-windows: '))
+    runs-on: ${{ startsWith(github.event.head_commit.message, 'lab-windows: ') && 'windows-2025' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .node-version
+      - name: Prepare locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -v
+          echo "Runner $RUNNER_OS $RUNNER_ARCH image ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+          npm install -g npm@11.8.0 --ignore-scripts --no-fund --no-audit
+          npm --version
+          npm ci --ignore-scripts --no-fund --no-audit
+          node scripts/apply-dependency-patches.mjs
+      - name: Run synthetic checks
+        shell: bash
+        run: bash .lab/check.sh
