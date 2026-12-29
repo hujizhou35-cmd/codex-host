@@ -103,7 +103,11 @@ task.session.execute=async(command,...rest)=>{
   return answer;
 };
 const steer=await rpc("turn/steer",{...params,expectedTurnId:task.turnId,codexhostSteerDelivery:"activeTurn"},true);
-if(failFlush&&steer.error){assert.equal(receiver,0);await interrupt()}
+if(failFlush&&steer.error){
+  assert.equal(receiver,0);assert.equal(steer.error.code,-32074);
+  assert.equal(steer.error.message,"Cannot persist queued input before steering");
+  await interrupt();
+}
 if(phase==="unknown"){
   assert.equal(steer.error?.code,-32074);
 }else{
