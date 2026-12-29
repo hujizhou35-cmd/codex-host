@@ -1,0 +1,26 @@
+{
+  "source": "7b1f6374c68dec45b8e0a91af5f88c3ec5d55a0e",
+  "id": "compatible11",
+  "root": "7d2c81fb9d15821f18fcbce2bf96a519e877a366",
+  "shell": "e71f16744a58213a585aa9d819bc0f4608520eb0",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "config": "43278b93f409a3439cbc11c5072e92679d09c6fe",
+  "files": [
+    "packages/host-runtime/test/update-coordinator.test.ts",
+    "packages/shared-contracts/test/updates.test.ts",
+    "packages/shared-contracts/test/ui-card-spec-expr.test.ts",
+    "packages/renderer-extension/test/settings/shell.test.ts",
+    "packages/host-runtime/test/harness-installation-tasks.test.ts",
+    "packages/shared-contracts/test/ui-cards.test.ts"
+  ],
+  "inputs": [
+    "d8183e26dbafd054db788dcae1947583a550c17d",
+    "a5fd5466191f942b1c039e36e91ff4ba3931d884",
+    "ee712791feebad4de843e4f53da0cee99b03c506",
+    "8c711bc5ae6cfc8509877edc80cbd59f59d59b3e",
+    "603c362a8b368bcb943714e0c6ff8a04cbb5e0fd",
+    "27384aa9fca560590e604a509976af51b15c1921"
+  ],
+  "scope": "Run the changed update, card rendering, installation status and settings contracts in clean profiles with fake services. No application sessions.",
+  "constraints": "Offline test guards, public numeric summaries only. All listed assertions must pass."
+}
