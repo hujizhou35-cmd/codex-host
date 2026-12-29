@@ -12,28 +12,31 @@ set -euo pipefail
   printf '%s\n' "$PWD" > .lab/snapshot-dir
     test "$(git hash-object package-lock.json)" = "dde9b32fddd638b43bc939bfb31dd7b8fc85adb1" && echo "Verified dde9b32fddd638b43bc939bfb31dd7b8fc85adb1 package-lock.json" || exit 1
     test "$(git hash-object scripts/apply-dependency-patches.mjs)" = "f6517a2e1f1f930ec475f3236ec0211b0bb345d8" && echo "Verified f6517a2e1f1f930ec475f3236ec0211b0bb345d8 scripts/apply-dependency-patches.mjs" || exit 1
-    test "$(git hash-object packages/host-runtime/src/thread-handoff-executor.ts)" = "529f5a8fdc49815090fe9cf0e2b379a6313376bc" && echo "Verified 529f5a8fdc49815090fe9cf0e2b379a6313376bc packages/host-runtime/src/thread-handoff-executor.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/src/thread-handoff.ts)" = "e6673c57057b8c3839585dc606f48cb610616489" && echo "Verified e6673c57057b8c3839585dc606f48cb610616489 packages/host-runtime/src/thread-handoff.ts" || exit 1
-  echo "Checking selected upstream handback proposal modules at 9592ad9bafac0e69d354658cb185c73273e85fc9 in the frozen laboratory environment"
-  git -c credential.helper= -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=45 fetch --quiet --no-tags --depth=1 https://github.com/BytePioneer-AI/codex-host.git 9592ad9bafac0e69d354658cb185c73273e85fc9
-  test "$(git rev-parse FETCH_HEAD)" = "9592ad9bafac0e69d354658cb185c73273e85fc9"
-  git restore --source=FETCH_HEAD --staged --worktree -- packages/shared-contracts/src packages/mapping-store/src packages/harness-adapter/src packages/protocol-core/src packages/harness-discovery/src packages/host-runtime/src packages/host-runtime/test/thread-handoff-return.test.ts packages/host-runtime/test/thread-handoff-return-recovery.test.ts
-  git diff --exit-code FETCH_HEAD -- packages/shared-contracts/src packages/mapping-store/src packages/harness-adapter/src packages/protocol-core/src packages/harness-discovery/src packages/host-runtime/src packages/host-runtime/test/thread-handoff-return.test.ts packages/host-runtime/test/thread-handoff-return-recovery.test.ts
-  git diff --exit-code 258f5c804ff9f31ddce4daa9cfd39ce809f6725d -- package.json package-lock.json ':(glob)**/package.json' tests/vitest.config.js scripts/apply-dependency-patches.mjs patches/
-  test "$(git hash-object packages/host-runtime/src/thread-handoff-return-recovery.ts)" = "9139be23d00492c00d4ceb2b35e8e9b7258b46e1" || exit 1
-  test "$(git hash-object packages/host-runtime/src/native-handoff-receipt.ts)" = "a41b29a7c4a532830830e84c148c0fc78bcecc4e" || exit 1
-  test "$(git hash-object packages/host-runtime/src/thread-handoff-return-package.ts)" = "dfba3480b515a96ced34b1760e171371be392727" || exit 1
-  test "$(git hash-object packages/host-runtime/src/thread-handoff-return.ts)" = "1fe5e9d9e11de98eb26075a1aaa3768117913f58" || exit 1
-  test "$(git hash-object packages/host-runtime/src/thread-handoff-return-delivery.ts)" = "f5d9c89eb3ba50a44e6b63b843bca7557ecea39f" || exit 1
-  test "$(git hash-object packages/host-runtime/src/thread-handoff-chain.ts)" = "1b380464cd1b12970a76dd705492dd1aad79cf29" || exit 1
-  test "$(git hash-object packages/host-runtime/src/native-handoff-turn-times.ts)" = "9f76ae9a70610be641943253d46c5049741eee51" || exit 1
-  test "$(git hash-object packages/host-runtime/src/thread-handoff.ts)" = "0d74886a3137d6cef7cbfb4655465f93a135aa70" || exit 1
-  test "$(git hash-object packages/shared-contracts/src/thread-handoff.ts)" = "b3aad2d5c5a2d6c60b486d2317433f12250ff659" || exit 1
-  test "$(git hash-object packages/mapping-store/src/pending-handoff-returns.ts)" = "6bc51312221d2dee4201b67a196273e530102ee6" || exit 1
-  test "$(git hash-object packages/mapping-store/src/thread-handoff-links.ts)" = "f74a2032d1b5340d9fa07a2e692d9cdc93eb163f" || exit 1
-  test "$(git hash-object packages/host-runtime/test/thread-handoff-return.test.ts)" = "ed6ca1ff155aa79d3431ed1c8f9126b5c152bf25" || exit 1
-  test "$(git hash-object packages/host-runtime/test/thread-handoff-return-recovery.test.ts)" = "becaea01752e1d78c1610008e5e40c666911d5c8" || exit 1
-  test "$(git hash-object packages/host-runtime/src/delegation-types.ts)" = "5d6fd10b87f0dd88e94d50042806eeec9102747e" || exit 1
+    test "$(git hash-object packages/web-server/src/main.ts)" = "1ace62efeff541d4cf8e55a4f5830f51d7efc6d8" && echo "Verified 1ace62efeff541d4cf8e55a4f5830f51d7efc6d8 packages/web-server/src/main.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/ch-sessions.ts)" = "0a43cd38f5ce3eb3527db07c22111e9fc957359c" && echo "Verified 0a43cd38f5ce3eb3527db07c22111e9fc957359c packages/web-server/src/ch-sessions.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/remote-sessions.ts)" = "c769121bcf6333d0dbd80d799fe4aa611a3c849c" && echo "Verified c769121bcf6333d0dbd80d799fe4aa611a3c849c packages/web-server/src/remote-sessions.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/groups.ts)" = "464671af14e2a186b8ffe14e66343f68665bcdb9" && echo "Verified 464671af14e2a186b8ffe14e66343f68665bcdb9 packages/web-server/src/groups.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/auth.ts)" = "58be906c435e87688a0d91cea93f1d1e7b34fdf3" && echo "Verified 58be906c435e87688a0d91cea93f1d1e7b34fdf3 packages/web-server/src/auth.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/transport.ts)" = "02c7df52f78a4c2b7e22e3a237290325669a0c6f" && echo "Verified 02c7df52f78a4c2b7e22e3a237290325669a0c6f packages/web-server/src/transport.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/workspaces.ts)" = "3d522c95a4d258c59a1745f2c6bf5e0552fb581b" && echo "Verified 3d522c95a4d258c59a1745f2c6bf5e0552fb581b packages/web-server/src/workspaces.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/related-threads-relation.ts)" = "13c1c9ecb3ad61c1e9d3186d9be4ef030a82f8ad" && echo "Verified 13c1c9ecb3ad61c1e9d3186d9be4ef030a82f8ad packages/web-server/src/related-threads-relation.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/group-sidebar-visibility.ts)" = "902b8e4fb7d8b8e38603e01300c13b588a05f347" && echo "Verified 902b8e4fb7d8b8e38603e01300c13b588a05f347 packages/web-server/src/group-sidebar-visibility.ts" || exit 1
+    test "$(git hash-object packages/web-server/test/support/ch-host.ts)" = "6a613714ff7b3d3a8cbfc2f2058bbdce753e3c94" && echo "Verified 6a613714ff7b3d3a8cbfc2f2058bbdce753e3c94 packages/web-server/test/support/ch-host.ts" || exit 1
+    test "$(git hash-object packages/web-server/test/support/native-codex.ts)" = "05d4a0d6ca07b58b9f610d84ff99615b9f89d702" && echo "Verified 05d4a0d6ca07b58b9f610d84ff99615b9f89d702 packages/web-server/test/support/native-codex.ts" || exit 1
+    test "$(git hash-object packages/web-server/package.json)" = "dbf85dcde5ea303408c7b80e2cbafcaa9e630142" && echo "Verified dbf85dcde5ea303408c7b80e2cbafcaa9e630142 packages/web-server/package.json" || exit 1
+    test "$(git hash-object packages/web-server/src/request-trust.ts)" = "186e9020d3fc8170348c1e59231ed1d5046eb26b" && echo "Verified 186e9020d3fc8170348c1e59231ed1d5046eb26b packages/web-server/src/request-trust.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/access-tokens.ts)" = "3f3eeb20fd5e5d3fed2a7d44ff1addbd3ff73d21" && echo "Verified 3f3eeb20fd5e5d3fed2a7d44ff1addbd3ff73d21 packages/web-server/src/access-tokens.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/http-server.ts)" = "7707f50b514a1f9dfeb64a195fc299a845ffe224" && echo "Verified 7707f50b514a1f9dfeb64a195fc299a845ffe224 packages/web-server/src/http-server.ts" || exit 1
+    test "$(git hash-object packages/web-server/src/project-access.ts)" = "1e232ff9b0a42486106765cbb65c9de35e037a5f" && echo "Verified 1e232ff9b0a42486106765cbb65c9de35e037a5f packages/web-server/src/project-access.ts" || exit 1
+    test "$(git hash-object packages/web-server/test/ch-groups.test.ts)" = "b96f1882b3cba19a1de8f2b98ad3e392fd7cdeee" && echo "Verified b96f1882b3cba19a1de8f2b98ad3e392fd7cdeee packages/web-server/test/ch-groups.test.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-codexhost/src/client/index.ts)" = "fae37dfe7b0b875758a1f0bc8201574b6d750492" && echo "Verified fae37dfe7b0b875758a1f0bc8201574b6d750492 apps/web-ui/packages/client/ui-codexhost/src/client/index.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-codexhost/src/client/api.ts)" = "d6688c59c4a8a4f3e6f9e50e9610cc638201cfc5" && echo "Verified d6688c59c4a8a4f3e6f9e50e9610cc638201cfc5 apps/web-ui/packages/client/ui-codexhost/src/client/api.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-codexhost/src/client/locales/en.json)" = "98490552801327b7bc3441945881103867d82a26" && echo "Verified 98490552801327b7bc3441945881103867d82a26 apps/web-ui/packages/client/ui-codexhost/src/client/locales/en.json" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-codexhost/src/client/locales/zh.json)" = "29f3551167f3f89d71ccc51d2b682a1a97777f18" && echo "Verified 29f3551167f3f89d71ccc51d2b682a1a97777f18 apps/web-ui/packages/client/ui-codexhost/src/client/locales/zh.json" || exit 1
+    test "$(git hash-object docs/product/standalone-web.md)" = "db6d87172627d8d002189c253191a6f6f88c68e1" && echo "Verified db6d87172627d8d002189c253191a6f6f88c68e1 docs/product/standalone-web.md" || exit 1
+    test "$(git hash-object apps/web-ui/apps/web/vite.config.ts)" = "c187e4b3c3588aa97c91cee2ddef1891b531610c" && echo "Verified c187e4b3c3588aa97c91cee2ddef1891b531610c apps/web-ui/apps/web/vite.config.ts" || exit 1
+    test "$(git hash-object apps/web-ui/tsconfig.base.json)" = "fb54cff600dee44965919dd5cd0e5be626c4157a" && echo "Verified fb54cff600dee44965919dd5cd0e5be626c4157a apps/web-ui/tsconfig.base.json" || exit 1
+    test "$(git hash-object tools/file-size-baseline.json)" = "ec89a83c9f99cb28fcb0faad8f57e5c1f8f75364" && echo "Verified ec89a83c9f99cb28fcb0faad8f57e5c1f8f75364 tools/file-size-baseline.json" || exit 1
 if [[ "$RUNNER_OS" == Linux ]]; then
   # No external network (even for child programs) while building or testing.
   exec sudo unshare --net -- bash -c 'set -eu; ip link set lo up; exec setpriv --reuid="$1" --regid="$2" --clear-groups env -i PATH="$3" HOME="$4" TMPDIR="$4" CI=true RUNNER_OS=Linux bash .lab/offline.sh' lab "$(id -u)" "$(id -g)" "$PATH" "$(mktemp -d)"
