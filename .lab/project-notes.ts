@@ -108,7 +108,8 @@ function checkLocal(options: Options, input: Request, ids: string[]): string {
 async function checkScope(options: Options, input: Request, ids: string[]): Promise<string> {
   const project = checkLocal(options, input, ids);
   const visibility = await options.groups.refreshLocalSidebarVisibility();
-  if (!visibility || visibility.stale || ids.some((thread) => visibility.hiddenIds.has(thread))) denied();
+  if (!visibility || visibility.stale || ids.some((thread) => visibility.hiddenIds.has(thread)))
+    denied();
   // Reuse the same ownership check and metadata-only thread/read as the session directory.
   const threads = await Promise.all(ids.map((thread) => options.sessions.readThread(thread)));
   const current = await options.host.projects(ids);
@@ -165,7 +166,9 @@ function openNotes(options: Options, op: Request["op"]): DatabaseSync | undefine
   try {
     db.exec("PRAGMA trusted_schema = OFF; PRAGMA busy_timeout = 50");
     if (write) db.exec("PRAGMA synchronous = FULL; PRAGMA secure_delete = ON");
-    if (!file) {
+    // A crash between exclusive creation and the first commit can leave an empty file.
+    // Only initialize an empty file on an explicit save. Never recreate a nonempty store.
+    if (!file || (op === "save" && file.size === 0)) {
       db.exec(`
         BEGIN IMMEDIATE;
         CREATE TABLE notes (
