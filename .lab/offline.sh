@@ -9,46 +9,48 @@ cp .lab/*.{mjs,ts,sh} "$lab/"
 cd "$(cat .lab/snapshot-dir)"
 
 mkdir -p .lab
-p=packages/host-runtime/src/external-thread-queue.ts
-s=packages/host-runtime/src/external-thread-queue-store.ts
-e=packages/host-runtime/src/external-turn-steering.ts
-a=packages/host-runtime/src/app-server-host.ts
-t=packages/host-runtime/test/external-thread-queue-persistence.test.ts
-d=docs/architecture/external-thread-queue.md
-src=("$p" "$s" "$e" "$a")
-steer=packages/host-runtime/test/external-turn-steering.test.ts
-all=("${src[@]}" "$t" "$d" "$steer")
-qtest=packages/host-runtime/test/external-thread-queue.test.ts
-cp "$lab/delivery.mjs" .lab/interrupt.mjs
-cp "$lab/delivery-matrix.mjs" "$lab/reservation-edges.mjs" .lab/
-node "$lab/durable.mjs" s1p s1doc qsteer
-node node_modules/prettier/bin/prettier.cjs --write "$steer"
-git diff -U1 -- "$steer"
+test -z "$(ip route show default)"
+s=packages/host-runtime/src/thread-handoff.ts
+t=packages/host-runtime/test/thread-handoff.test.ts
+d=docs/architecture/cross-harness-handoff.md
+cp "$lab/mixed-history.mjs" .lab/
+test "$(git hash-object "$s")" = "c9efa8ba62331749624b4f991a28b9066ccf39e8"
+test "$(git hash-object "$t")" = "611f7166c3b11cae155b81b465bcf4f792a2beca"
+node "$lab/status-history.mjs" nHandTest nHandDoc
 node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
 vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=1 --reporter=verbose "$@"; }
 h=packages/host-runtime/test
 for stage in upstream fixed withdrawn restored; do
   case "$stage" in
-    fixed|restored) node "$lab/durable.mjs" s1qa s1qs s1st nApp; mode=after;;
-    withdrawn) node "$lab/durable.mjs" -s1qa -s1qs -s1st -nApp; mode=before;;
-    upstream) mode=before;;
+    fixed|restored) node "$lab/status-history.mjs" nHandSrc;;
+    withdrawn) node "$lab/status-history.mjs" -nHandSrc;;
   esac
-  echo "STAGE $stage"
-  git hash-object "${all[@]}"
+  echo "STAGE $stage $(git hash-object "$s")"
   node node_modules/typescript/bin/tsc -b packages/host-runtime
-  node .lab/delivery-matrix.mjs "$mode" 10
-  if [[ "$mode" == before ]]; then
-    git diff --exit-code -- "${src[@]}"
-    if vtest "$t" > "$HOME/red.txt" 2>&1; then echo "regression not reproduced"; exit 1; fi
-    grep -Fq 'keeps queued steering recoverable' "$HOME/red.txt"
-    grep -Eq '1 failed \| 4 passed' "$HOME/red.txt" || { tail -45 "$HOME/red.txt"; exit 1; }
-    echo "Red on the reservation restart assertion only"
+  node .lab/mixed-history.mjs "$stage"
+  if [[ "$stage" == upstream || "$stage" == withdrawn ]]; then
+    if vtest "$t" -t 'treats only status' >"$HOME/red.txt" 2>&1; then exit 1; fi
+    grep -Fq 'Turns: 4 completed' "$HOME/red.txt" || { tail -38 "$HOME/red.txt"; exit 1; }
+    grep -Eq '1 failed' "$HOME/red.txt"
+    echo 'Verified incorrect completion count in mixed history'
   else
-    vtest "$t" "$qtest" "$steer"
-    node .lab/reservation-edges.mjs
+    vtest "$t"
   fi
 done
-node node_modules/prettier/bin/prettier.cjs --check "${src[@]}" "$t" "$steer"
-node node_modules/eslint/bin/eslint.js "${src[@]}"
-node tools/check-file-size.mjs
-vtest "$t" "$qtest" "$h/app-server-host.external-queue.test.ts" "$h/external-turn-steering.test.ts" "$h/app-server-host.queue-admission.test.ts" "$h/update-recovery-runner.test.ts" "$h/update-recovery-manifest.test.ts"
+node node_modules/prettier/bin/prettier.cjs --check "$s" "$t"
+git hash-object "$s" "$t" "$d"
+git diff --check
+vtest "$t" "$h/app-server-host.handoff-watches.test.ts" "$h/native-handoff-zero-turn-archive.test.ts"
+node node_modules/eslint/bin/eslint.js "$s"
+
+h=packages/host-runtime/test
+test "$(git hash-object "$h/codex-auth.test.ts")" = "9f99674217f1e677e6d43314ea4e39cc592f7579"
+sed '/^interface FakeLoginProcess/,$d' "$h/codex-auth.test.ts" > "$h/lab-accounts.test.ts"
+cat "$lab/account-modes.ts" >> "$h/lab-accounts.test.ts"
+node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
+vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=1 --reporter=verbose "$@"; }
+h=packages/host-runtime/test
+vtest "$h/lab-accounts.test.ts"
+vtest "$h/codex-auth.test.ts" -t 'auto-adopts live|rejects mutations|refuses live|refreshes file-backed|reports authChanged only|isolates stale in-flight'
+git diff --exit-code -- packages/host-runtime/src/account "$h/codex-auth.test.ts"
+
