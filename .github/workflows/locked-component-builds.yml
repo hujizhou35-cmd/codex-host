@@ -1,25 +1,25 @@
-name: Published package integrity
+name: Clean Windows package receipt
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/assets04.json']
+    paths: ['tools/component-checks/requests/install05.json']
 permissions:
   contents: read
 concurrency:
-  group: package-containers-20261229
+  group: clean-windows-package-20261229
   cancel-in-progress: false
 jobs:
   inspect:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(builds): verify public package digests and archive headers'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 6
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(builds): check installation layout on clean Windows runners'
+    runs-on: windows-2025
+    timeout-minutes: 9
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 2
       matrix:
-        item: ['0660-androidapk', '0660-linux', '0660-windows', '0670-androidapk', '0670-linux', '0670-windows']
+        item: ['0660-windows', '0670-windows']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -28,13 +28,13 @@ jobs:
           fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: /tools/component-checks/
-      - name: Check release data without running binaries
+      - name: Verify the installer, use a new empty directory and inventory files without launching the app
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/assets04.json
+          file=tools/component-checks/requests/install05.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
-          env -i PATH=/usr/bin:/bin LANG=C.UTF-8 python3 -I -u tools/component-checks/containers.py '${{ matrix.item }}'
+          python -I -u tools/component-checks/install-receipt.py '${{ matrix.item }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -57,7 +57,7 @@ jobs:
           python3 -I - <<'PY'
           import json,pathlib
           rows=[json.loads(p.read_bytes()) for p in pathlib.Path("reports").glob("*/record.json")]
-          required=set(["0660-androidapk","0660-linux","0660-windows","0670-androidapk","0670-linux","0670-windows"])
+          required=set(["0660-windows","0670-windows"])
           received={r["key"] for r in rows if r["checked"]}
           print("MISSING",sorted(required-received))
           assert received==required and len(rows)==len(required)

@@ -1,0 +1,9 @@
+{
+  "id": "install05",
+  "source": "assets04",
+  "items": [
+    "0660-windows",
+    "0670-windows"
+  ],
+  "only": "Verified release hashes. GitHub-hosted Windows, no existing installation, temporary empty destination, no app launch, no account. Installation footprint within the destination only."
+}
