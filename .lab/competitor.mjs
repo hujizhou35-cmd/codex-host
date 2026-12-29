@@ -1,0 +1,12 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const code=readFileSync("test/background-service.test.ts","utf8");
+const needle='  const ready = data.path("ready.json");\n  const url = await startServer(';
+if(code.split(needle).length!==2)throw Error("changed test");
+const compete=`  const rival = createServer();
+  const requested = readServiceOptions(data).port;
+  rival.listen(requested, "127.0.0.1");
+  await once(rival, "listening");
+  t.after(() => new Promise<void>((done) => rival.close(() => done())));
+`;
+const copy=code.replace(needle,compete+needle).replace("  const record = JSON.parse(readFileSync(ready", "  assert.notEqual(Number(new URL(url).port),requested);\n  assert.equal(rival.listening,true);\n  const record = JSON.parse(readFileSync(ready");
+writeFileSync("test/lab-competitor.test.ts",copy);
