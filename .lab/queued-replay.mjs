@@ -17,7 +17,7 @@ adapter.supportsSteer=true;
 const deliveryFile=path.join(root,"synthetic-deliveries.log");
 const checkpoint=path.join(root,"fixture.json");
 const received=(label,command)=>{
- const text=command.input?.map(x=>x.text).join('')??'';
+ const text=JSON.stringify(command);
  const tag=['CONTROL_X','ONCE_X','READY_X'].find(tag=>text.includes(tag))??'OTHER';
  appendFileSync(deliveryFile,label+'-'+tag+'\n');
 };
@@ -126,17 +126,23 @@ const fresh=async(project)=>{
 };
 const other=await fresh('two');
 await rpc('thread/queue/add',{threadId:other.id,clientUserMessageId:'other-pending',input:input('CONTROL_X')});
+const busy=phase.startsWith('busy');
 const target=await fresh('three');
+let prior;
+if(busy){
+ prior=(await rpc("turn/start",{threadId:target.id,input:input("READY_X")})).result.turn.id;
+ await wait(m=>m.method==="turn/started"&&(m.params?.turn?.id??m.params?.turnId)===prior);
+}
 const id=target.id;
 const params={threadId:id,input:input("ONCE_X"),clientUserMessageId:"one-and-only"};
 const before=target.session.execute.bind(target.session);
 const isAuto=phase.startsWith("auto");
-const isNow=phase.startsWith("now");
+const isNow=phase.startsWith("now")||busy;
 let called=0,ok=0;
 const injection=phase.split('-')[1];
 const status=phase.split('-')[2];
 target.session.execute=async cmd=>{
- if(cmd.type!=='turn.start')return before(cmd);
+ if(cmd.type!=='turn.start'&&cmd.type!=='turn.steer')return before(cmd);
  called++;
  if(injection==='reject')return {ok:false,error:{code:'internalError',message:'synthetic definite refusal',retryable:false}};
  // The receiver wrote a durable marker. Its acknowledgement may be lost.
@@ -158,7 +164,7 @@ if(!isAuto){
 }else{
   await until(()=>called!==0||flushedIds.includes(id),'no automatic handoff');
 }
-if(ok){
+if(ok||busy){
  target.session.succeedTurn();
  await wait(m=>m.method==="turn/completed"&&m.params?.threadId===id);
 }
@@ -168,6 +174,10 @@ const manifest=status==='plain'?null:await host.prepareForUpdateShutdown({fromVe
 await files.flush();
 const records=await files.loadAll(),record=records.find(x=>x.threadId===id);
 assert(records.some(x=>x.threadId===other.id));
-const saved={phase,id,item,called,ok,attempted:count('first-ONCE_X'),flushed:flushedIds.includes(id),err:answer?.error?.code,auto:Boolean(manifest?.autoResume),pending:Boolean(record),paused:record?.pausedReason,blocked:record?.blockedItemIds?.includes(item)??false,scheduled:manifest?.threads.map(x=>x.threadId).includes(id)??false};
+if(manifest&&status==='stale'){
+ const {writeUpdateRecoveryManifest}=await import('../packages/host-runtime/dist/update-recovery-manifest.js');
+ await writeUpdateRecoveryManifest(root,{...manifest,createdAtMs:Date.now()-20*60*1000});
+}
+const saved={phase,id,item,called,ok,attempted:count('first-ONCE_X'),flushed:flushedIds.includes(id),err:answer?.error?.code,auto:Boolean(manifest?.autoResume)&&status!=='stale',pending:Boolean(record),paused:record?.pausedReason,blocked:record?.blockedItemIds?.includes(item)??false,scheduled:manifest?.threads.map(x=>x.threadId).includes(id)??false};
 saved.eligible=saved.pending&&!saved.blocked&&!saved.scheduled;
 writeFileSync(checkpoint,JSON.stringify(saved));process.exit(77);
