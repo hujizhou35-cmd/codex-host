@@ -8,10 +8,13 @@ lab="$PWD/.lab"
 cd "$(cat .lab/snapshot-dir)"
 node scripts/apply-dependency-patches.mjs
 mkdir -p .lab
-test -z "$(ip route show default)"
-node "$lab/index.mjs"
-cp "$lab/interrupt.mjs" "$lab/crash-matrix.mjs" .lab/
+h=packages/host-runtime/test
+test "$(git hash-object "$h/codex-auth.test.ts")" = "82b6d99faa11095282f43a4238090844a63e8067"
+sed '/^interface FakeLoginProcess/,$d' "$h/codex-auth.test.ts" > "$h/lab-accounts.test.ts"
+cat "$lab/accounts.ts" >> "$h/lab-accounts.test.ts"
 node node_modules/typescript/bin/tsc -b packages/harness-discovery packages/host-runtime
 vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=1 --reporter=verbose "$@"; }
 h=packages/host-runtime/test
-node .lab/crash-matrix.mjs before 10
+vtest "$h/lab-accounts.test.ts"
+vtest "$h/codex-auth.test.ts" -t 'auto-adopts live|rejects mutations|refuses live|refreshes file-backed|reports authChanged only|isolates stale in-flight'
+git diff --exit-code
