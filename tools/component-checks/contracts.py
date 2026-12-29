@@ -1,7 +1,7 @@
 """Locked builds only, no package publication or application startup."""
 import hashlib,json,os,sys,time,tempfile,subprocess,platform,pathlib,shutil
 from pathlib import Path
-plan=json.loads(Path("tools/component-checks/requests/compatible05.json").read_bytes())
+plan=json.loads(Path("tools/component-checks/requests/compatible06.json").read_bytes())
 base=plan["source"]
 kind="js"
 assert base=="d5a11211cdd90be5ae08b8c52f22a4ced0b6cdbd"
@@ -94,15 +94,17 @@ extra={}
 smoke=work/"isolated-loader.test.ts"
 assert not smoke.exists()
 smoke.write_text('import test from "node:test";test("loader only",()=>{});',encoding="utf-8")
-q=subprocess.run([node,"--import","tsx/esm",smoke.name],env=e,cwd=work,capture_output=True,timeout=40)
+q=subprocess.run([node,"--experimental-transform-types",smoke.name],env=e,cwd=work,capture_output=True,timeout=40)
 network_check("loader")
-assert q.returncode==0 and b"# tests 1" in q.stdout,"loader failed"
+if q.returncode or b"# tests 1" not in q.stdout:
+    print("LOADER_ERROR",json.dumps(dict(rc=q.returncode,codes=re.findall(r"\b(?:ERR_[A-Z_]+|SyntaxError|TypeError|EACCES|ENOENT)\b",q.stderr.decode("utf8","ignore"))[:6])))
+    raise RuntimeError("loader failed")
 print("LOADER_OK",flush=True)
 for spec in plan["suites"]:
     file=work/spec
     assert file.is_file() and spec.endswith(".test.ts") and file.resolve().is_relative_to(work)
     t=time.monotonic()
-    q=subprocess.run([node,"--import","tsx/esm",spec],env=e,cwd=work,capture_output=True,timeout=100)
+    q=subprocess.run([node,"--experimental-transform-types",spec],env=e,cwd=work,capture_output=True,timeout=100)
     network_check("suite")
     stream=q.stdout.decode("utf-8","replace").replace("\r","")
     counts={k:int(value) for k,value in re.findall(r"^# (tests|pass|fail|cancelled|skipped|todo) (\d+)$",stream,re.M)}

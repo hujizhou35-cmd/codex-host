@@ -1,0 +1,17 @@
+{
+  "source": "d5a11211cdd90be5ae08b8c52f22a4ced0b6cdbd",
+  "id": "compatible06",
+  "root": "3ee5ad05bf5b16005e288820f99da309a823634c",
+  "shell": "e71f16744a58213a585aa9d819bc0f4608520eb0",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "files": [],
+  "scope": "Only the five Windows TAP suites that did not run. Use only Node's built-in TypeScript transformation without the tsx loader or test-worker IPC.",
+  "suites": [
+    "apps/web-ui/packages/api/gateway/test/remote-stream-recovery.test.ts",
+    "packages/web-server/test/session-resume.test.ts",
+    "packages/web-server/test/ch-streaming-fastpath.test.ts",
+    "packages/web-server/test/ch-handoff.test.ts",
+    "packages/web-server/test/http-server.test.ts"
+  ],
+  "platform": "Windows"
+}
