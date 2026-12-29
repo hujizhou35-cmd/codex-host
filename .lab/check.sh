@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-  echo "Fetch pinned tree 998aa3a79f7d7411ab90c8673becd89c92abe9dc"
+  echo "Fetch pinned tree b312f51da7c1771780c75e4df5a77185377fc639"
   export GIT_TERMINAL_PROMPT=0
-  git -c credential.helper= -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=45 fetch --quiet --no-tags --depth=1 https://github.com/hujizhou35-cmd/codex-host.git 998aa3a79f7d7411ab90c8673becd89c92abe9dc
-  test "$(git rev-parse FETCH_HEAD)" = "998aa3a79f7d7411ab90c8673becd89c92abe9dc"
+  git -c credential.helper= -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=45 fetch --quiet --no-tags --depth=1 https://github.com/BytePioneer-AI/codex-host.git b312f51da7c1771780c75e4df5a77185377fc639
+  test "$(git rev-parse FETCH_HEAD)" = "b312f51da7c1771780c75e4df5a77185377fc639"
   git diff --exit-code HEAD FETCH_HEAD -- package-lock.json ':(glob)**/package.json' package.json .node-version scripts/apply-dependency-patches.mjs patches/
   git config core.longpaths true
   git restore --source=FETCH_HEAD --staged --worktree -- . ':(exclude).lab' ':(exclude).github'
@@ -12,13 +12,25 @@ set -euo pipefail
   printf '%s\n' "$PWD" > .lab/snapshot-dir
     test "$(git hash-object package-lock.json)" = "ed8520c191c29f298ed8081a1c0053cc4ba31741" && echo "Verified ed8520c191c29f298ed8081a1c0053cc4ba31741 package-lock.json" || exit 1
     test "$(git hash-object scripts/apply-dependency-patches.mjs)" = "f6517a2e1f1f930ec475f3236ec0211b0bb345d8" && echo "Verified f6517a2e1f1f930ec475f3236ec0211b0bb345d8 scripts/apply-dependency-patches.mjs" || exit 1
-    test "$(git hash-object packages/host-runtime/src/external-thread-queue.ts)" = "c660272a430bf0c0cb6b22fc6454246cb3b0c104" && echo "Verified c660272a430bf0c0cb6b22fc6454246cb3b0c104 packages/host-runtime/src/external-thread-queue.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/src/external-thread-queue-store.ts)" = "efb0afa28b81df9fb91ad45e76289b801738a7b7" && echo "Verified efb0afa28b81df9fb91ad45e76289b801738a7b7 packages/host-runtime/src/external-thread-queue-store.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/src/external-turn-steering.ts)" = "0c4db5600d9ddb3143812c9514ee93d33db34aab" && echo "Verified 0c4db5600d9ddb3143812c9514ee93d33db34aab packages/host-runtime/src/external-turn-steering.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/src/app-server-host.ts)" = "627c742cf69b3ce51997e79055b647401a243f8c" && echo "Verified 627c742cf69b3ce51997e79055b647401a243f8c packages/host-runtime/src/app-server-host.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/test/external-thread-queue-persistence.test.ts)" = "8a2296ea2c14b54177a32d0cc412a6c83b5fabc8" && echo "Verified 8a2296ea2c14b54177a32d0cc412a6c83b5fabc8 packages/host-runtime/test/external-thread-queue-persistence.test.ts" || exit 1
-    test "$(git hash-object docs/architecture/external-thread-queue.md)" = "89642024eb8a5c83028b6be8c76461dd652baa55" && echo "Verified 89642024eb8a5c83028b6be8c76461dd652baa55 docs/architecture/external-thread-queue.md" || exit 1
-    test "$(git hash-object packages/host-runtime/test/external-turn-steering.test.ts)" = "249e169370cc5da66ee9164adb32b6f8b65b5fd3" && echo "Verified 249e169370cc5da66ee9164adb32b6f8b65b5fd3 packages/host-runtime/test/external-turn-steering.test.ts" || exit 1
+    test "$(git hash-object packages/host-runtime/src/availability-cache.ts)" = "2b23e272dd22024e1b85f1eff7f92ace74820768" && echo "Verified 2b23e272dd22024e1b85f1eff7f92ace74820768 packages/host-runtime/src/availability-cache.ts" || exit 1
+    test "$(git hash-object packages/host-runtime/src/shared-thread-bridge.ts)" = "558fbb37f1f851eec932729df3a9187b6174271a" && echo "Verified 558fbb37f1f851eec932729df3a9187b6174271a packages/host-runtime/src/shared-thread-bridge.ts" || exit 1
+    test "$(git hash-object packages/host-runtime/test/availability-cache.test.ts)" = "7b134da4afdc03c7531ee28aa4aaad2388df0d59" && echo "Verified 7b134da4afdc03c7531ee28aa4aaad2388df0d59 packages/host-runtime/test/availability-cache.test.ts" || exit 1
+    test "$(git hash-object packages/host-runtime/test/shared-thread-bridge-list.test.ts)" = "0bb167c57dd610c42c67b6de9159e48f6446dcda" && echo "Verified 0bb167c57dd610c42c67b6de9159e48f6446dcda packages/host-runtime/test/shared-thread-bridge-list.test.ts" || exit 1
+    test "$(git hash-object packages/protocol-core/src/thread-management.ts)" = "2b3ffc2a75b7a61a70e2d75cc67cc2adeb686c54" && echo "Verified 2b3ffc2a75b7a61a70e2d75cc67cc2adeb686c54 packages/protocol-core/src/thread-management.ts" || exit 1
+    test "$(git hash-object packages/renderer-extension/test/renderer-binding-probe.test.ts)" = "3543382ac948f37afaa5f61c147794b335b9fb02" && echo "Verified 3543382ac948f37afaa5f61c147794b335b9fb02 packages/renderer-extension/test/renderer-binding-probe.test.ts" || exit 1
+    test "$(git hash-object packages/renderer-extension/test/renderer-binding-probe-host-catalog.test.ts)" = "0a22b2c1f7af688b8895682e749ae1624b0bb536" && echo "Verified 0a22b2c1f7af688b8895682e749ae1624b0bb536 packages/renderer-extension/test/renderer-binding-probe-host-catalog.test.ts" || exit 1
+    test "$(git hash-object packages/renderer-extension/src/renderer-composer-dom.ts)" = "d12758f0cd8b1ba94a56f78ac318fdceff0900bf" && echo "Verified d12758f0cd8b1ba94a56f78ac318fdceff0900bf packages/renderer-extension/src/renderer-composer-dom.ts" || exit 1
+    test "$(git hash-object packages/renderer-extension/src/renderer-binding-probe.ts)" = "fb3757c3fc4764729321c18841dd79ca9dfb21ff" && echo "Verified fb3757c3fc4764729321c18841dd79ca9dfb21ff packages/renderer-extension/src/renderer-binding-probe.ts" || exit 1
+    test "$(git hash-object packages/renderer-extension/src/renderer-native-fit-wrapper.ts)" = "bb0fdc0267a00fc0f0adf2bed231a0e5759fb3b7" && echo "Verified bb0fdc0267a00fc0f0adf2bed231a0e5759fb3b7 packages/renderer-extension/src/renderer-native-fit-wrapper.ts" || exit 1
+    test "$(git hash-object packages/renderer-extension/test/renderer-native-fit-wrapper.test.ts)" = "c89aded2565072e5d25fc1421854c96d742b16a6" && echo "Verified c89aded2565072e5d25fc1421854c96d742b16a6 packages/renderer-extension/test/renderer-native-fit-wrapper.test.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-model-selection/src/client/ModelControls.tsx)" = "a9edc1f468f76af570157b8c2f2eacb94f929e14" && echo "Verified a9edc1f468f76af570157b8c2f2eacb94f929e14 apps/web-ui/packages/client/ui-model-selection/src/client/ModelControls.tsx" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-model-selection/src/client/service.ts)" = "d344d4b9449189dad4ea483f6380de73754fb593" && echo "Verified d344d4b9449189dad4ea483f6380de73754fb593 apps/web-ui/packages/client/ui-model-selection/src/client/service.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-model-selection/src/client/index.ts)" = "fb340838e7bfb51ccbefed9d38c9e545e311d896" && echo "Verified fb340838e7bfb51ccbefed9d38c9e545e311d896 apps/web-ui/packages/client/ui-model-selection/src/client/index.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/client/ui-model-selection/test/catalog.test.ts)" = "8f193f7853fa13ab6bfbfae3cca3073dba2c5575" && echo "Verified 8f193f7853fa13ab6bfbfae3cca3073dba2c5575 apps/web-ui/packages/client/ui-model-selection/test/catalog.test.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/api/session-controller/src/client/sessions/manager.ts)" = "1a2892e5581f4ff38e3ae24e9a3463e6bc0b6aa4" && echo "Verified 1a2892e5581f4ff38e3ae24e9a3463e6bc0b6aa4 apps/web-ui/packages/api/session-controller/src/client/sessions/manager.ts" || exit 1
+    test "$(git hash-object apps/web-ui/packages/api/session-controller/src/client/sessions/list-retry.ts)" = "b85e0f2167ec7a3ab2fb08b433286c0460ed152a" && echo "Verified b85e0f2167ec7a3ab2fb08b433286c0460ed152a apps/web-ui/packages/api/session-controller/src/client/sessions/list-retry.ts" || exit 1
+    test "$(git hash-object packages/host-runtime/src/thread-list-aggregator.ts)" = "bf18f9a180792acd3b9d193cc6c49f74c38fa659" && echo "Verified bf18f9a180792acd3b9d193cc6c49f74c38fa659 packages/host-runtime/src/thread-list-aggregator.ts" || exit 1
+    test "$(git hash-object packages/host-runtime/src/external-thread-list.ts)" = "3eba274f5697c24e43393f48a566433966759005" && echo "Verified 3eba274f5697c24e43393f48a566433966759005 packages/host-runtime/src/external-thread-list.ts" || exit 1
 if [[ "$RUNNER_OS" == Linux ]]; then
   # No external network (even for child programs) while building or testing.
   exec sudo unshare --net -- bash -c 'set -eu; ip link set lo up; exec setpriv --reuid="$1" --regid="$2" --clear-groups env -i PATH="$3" HOME="$4" TMPDIR="$4" CI=true RUNNER_OS=Linux bash .lab/offline.sh' lab "$(id -u)" "$(id -g)" "$PATH" "$(mktemp -d)"
