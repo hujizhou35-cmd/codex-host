@@ -15,6 +15,11 @@ set -euo pipefail
     test "$(git hash-object packages/host-runtime/src/app-server-host.ts)" = "9d2b5567e3df31da0d41025ff41f52da0afac02a" && echo "Verified 9d2b5567e3df31da0d41025ff41f52da0afac02a packages/host-runtime/src/app-server-host.ts" || exit 1
     test "$(git hash-object packages/host-runtime/src/external-thread-queue.ts)" = "0e982f0b7ecb51eecf40bd281ae82564a67f0ab7" && echo "Verified 0e982f0b7ecb51eecf40bd281ae82564a67f0ab7 packages/host-runtime/src/external-thread-queue.ts" || exit 1
     test "$(git hash-object packages/host-runtime/src/official-app-server-connection.ts)" = "2cdd86cfab25dace1dcae10de5d44ab762e8c197" && echo "Verified 2cdd86cfab25dace1dcae10de5d44ab762e8c197 packages/host-runtime/src/official-app-server-connection.ts" || exit 1
+  mkdir -p .lab/vendor
+  archive=$(npm pack "@openai/codex@0.180.0-linux-x64" --ignore-scripts --silent --pack-destination .lab/vendor)
+  test "$archive" = openai-codex-0.180.0-linux-x64.tgz
+  sha256sum ".lab/vendor/$archive"
+  tar -xzf ".lab/vendor/$archive" -C .lab/vendor
 if [[ "$RUNNER_OS" == Linux ]]; then
   # No external network (even for child programs) while building or testing.
   exec sudo unshare --net -- bash -c 'set -eu; ip link set lo up; exec setpriv --reuid="$1" --regid="$2" --clear-groups env -i PATH="$3" HOME="$4" TMPDIR="$4" CI=true RUNNER_OS=Linux bash .lab/offline.sh' lab "$(id -u)" "$(id -g)" "$PATH" "$(mktemp -d)"
