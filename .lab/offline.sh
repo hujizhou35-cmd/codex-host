@@ -8,5 +8,52 @@ vtest() { node node_modules/vitest/vitest.mjs run --config tests/vitest.config.j
 h=packages/host-runtime/test
 
 export NO_COLOR=1
+p=packages/mapping-store/src/mapping-store.ts
+t=packages/mapping-store/test/group-rooms.test.ts
+b=tools/file-size-baseline.json
 cp .lab/group-fsync.ts "$h/lab-group-fsync.test.ts"
-vtest "$h/lab-group-fsync.test.ts"
+node .lab/split-writes.mjs msGroupTest
+build_store() {
+  node node_modules/typescript/bin/tsc -b packages/mapping-store packages/host-runtime
+}
+red() {
+  test "$(git hash-object "$p")" = "5fc3295ba70ad74b70bdde02254ab27ec64352fa"
+  if grep -q DELEGATION_WRITES packages/mapping-store/dist/mapping-store.js; then echo "Unexpected build";exit 1;fi
+  if vtest "$t" -t "completes a delegation while a group memory write is pending" >"$HOME/red-case.txt" 2>&1; then echo 'expected queue dependency';exit 1;fi
+  tail -34 "$HOME/red-case.txt"
+  grep -Fq 'running' "$HOME/red-case.txt"
+  grep -Fq 'completed' "$HOME/red-case.txt"
+  if vtest "$h/lab-group-fsync.test.ts" >"$HOME/red.txt" 2>&1; then echo "Expected blocked group";exit 1;fi
+  grep -F 'POST ' "$HOME/red.txt"
+  tail -12 "$HOME/red.txt"
+  grep -Fq '2 failed | 4 passed' "$HOME/red.txt"
+  test "$(grep -c 'release 0,0,0,0,0,0,0,0,0,0' "$HOME/red.txt")" = 2
+  test "$(grep -c 'release 5,5,5,5,5,5,5,5,5,5' "$HOME/red.txt")" = 4
+}
+echo "STORE original"
+red
+echo "STORE patched"
+node .lab/split-writes.mjs mapStore baselines
+git hash-object "$p" "$t" "$b"
+if ! node node_modules/prettier/bin/prettier.cjs --check "$p" "$t" "$b"; then
+  for path in "$p" "$t" "$b"; do node node_modules/prettier/bin/prettier.cjs "$path" | diff -u "$path" - | head -80 || true; done
+  exit 1
+fi
+build_store
+grep -q DELEGATION_WRITES packages/mapping-store/dist/mapping-store.js
+node node_modules/eslint/bin/eslint.js "$p" "$t"
+node tools/check-file-size.mjs --update
+node -p 'require("./tools/file-size-baseline.json").files["packages/mapping-store/src/mapping-store.ts"]'
+test "$(node -p 'require("./tools/file-size-baseline.json").files["packages/mapping-store/src/mapping-store.ts"]')" = 3058
+node -e 'const fs=require("node:fs"); const path="tools/file-size-baseline.json"; const src=require("child_process").execFileSync("git",["show","HEAD:"+path],{encoding:"utf8"}); fs.writeFileSync(path,src.replace("mapping-store.ts\": 3071", "mapping-store.ts\": 3058"));'
+vtest "$t" "$h/lab-group-fsync.test.ts" -t "after a terminal|completes a delegation"
+echo "STORE rollback only the functional change"
+node .lab/split-writes.mjs -mapStore
+build_store
+red
+echo "STORE restored, storage and Host regressions"
+node .lab/split-writes.mjs mapStore
+build_store
+git hash-object "$p" "$t" "$b"
+grep -q DELEGATION_WRITES packages/mapping-store/dist/mapping-store.js
+node node_modules/vitest/vitest.mjs run --config tests/vitest.config.js --maxWorkers=2 --reporter=default packages/mapping-store/test "$h/lab-group-fsync.test.ts" "$h/app-server-host.delegation-steering.test.ts" "$h/app-server-host.headless-delegation.test.ts" "$h/app-server-host.thread-tree.test.ts" "$h/desktop-request-queue.test.ts"
