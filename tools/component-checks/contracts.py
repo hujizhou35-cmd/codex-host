@@ -1,7 +1,7 @@
 """Locked builds only, no package publication or application startup."""
 import hashlib,json,os,sys,time,tempfile,subprocess,platform,pathlib,shutil
 from pathlib import Path
-plan=json.loads(Path("tools/component-checks/requests/compatible06.json").read_bytes())
+plan=json.loads(Path("tools/component-checks/requests/compatible07.json").read_bytes())
 base=plan["source"]
 kind="js"
 assert base=="d5a11211cdd90be5ae08b8c52f22a4ced0b6cdbd"
@@ -90,11 +90,13 @@ def network_check(phase):
         print("GUARD",json.dumps(dict(phase=phase,tags=tags[:8])),flush=True)
         raise RuntimeError("network guard")
 assert windows
+assert not (work/"test-source.mjs").exists()
+shutil.copyfile("tools/component-checks/test-source.mjs",work/"test-source.mjs")
 extra={}
 smoke=work/"isolated-loader.test.ts"
 assert not smoke.exists()
 smoke.write_text('import test from "node:test";test("loader only",()=>{});',encoding="utf-8")
-q=subprocess.run([node,"--experimental-transform-types",smoke.name],env=e,cwd=work,capture_output=True,timeout=40)
+q=subprocess.run([node,"--import","./test-source.mjs",smoke.name],env=e,cwd=work,capture_output=True,timeout=40)
 network_check("loader")
 if q.returncode or b"# tests 1" not in q.stdout:
     print("LOADER_ERROR",json.dumps(dict(rc=q.returncode,codes=re.findall(r"\b(?:ERR_[A-Z_]+|SyntaxError|TypeError|EACCES|ENOENT)\b",q.stderr.decode("utf8","ignore"))[:6])))
@@ -104,7 +106,7 @@ for spec in plan["suites"]:
     file=work/spec
     assert file.is_file() and spec.endswith(".test.ts") and file.resolve().is_relative_to(work)
     t=time.monotonic()
-    q=subprocess.run([node,"--experimental-transform-types",spec],env=e,cwd=work,capture_output=True,timeout=100)
+    q=subprocess.run([node,"--import","./test-source.mjs",spec],env=e,cwd=work,capture_output=True,timeout=100)
     network_check("suite")
     stream=q.stdout.decode("utf-8","replace").replace("\r","")
     counts={k:int(value) for k,value in re.findall(r"^# (tests|pass|fail|cancelled|skipped|todo) (\d+)$",stream,re.M)}
@@ -114,6 +116,10 @@ for spec in plan["suites"]:
     if not ok:
         row["failedNumbers"]=re.findall(r"^not ok (\d+) ",stream,re.M)[:12]
         row["diagnostic"]=re.findall(r"\b(?:ERR_[A-Z_]+|EACCES|ENOENT|EISDIR|ETIMEDOUT|TypeError|AssertionError|SyntaxError|Error|unhandledRejection)\b",stream+q.stderr.decode("utf8","ignore"))[:8]
+        diag=q.stderr.decode("utf-8","replace")
+        row["cause"]=[x for x in ["does not provide an export","Cannot find package","Unsupported","Cannot find module","Invalid","experimental","Unexpected","decorator","outside isolated","as an ES module","Invalid left-hand side","no exported member","require is not defined","transpiler lock"] if x in diag]
+        row["lines"]=re.findall(r"(?i)\b[\w\-\.]{1,45}\.(?:ts|tsx|js|mjs):\d+(?::\d+)?",diag)[:4]
     print("PACKAGE_SUITE",json.dumps(row,separators=(",",":")),flush=True)
 (out/"session-checks.json").write_text(json.dumps(extra),encoding="utf8")
+assert [r['counts'].get('tests') for r in extra.values()]==[9,13]
 assert len(extra)==len(plan["suites"]) and all(r["ok"] for r in extra.values())
