@@ -56,6 +56,6 @@ done
 rustfmt --edition 2024 --check --config skip_children=true "$p"
 git diff --check
 git diff -U1 -- "$p"
-echo "BLOBS55"
+echo "BLOBS56"
 git hash-object "$p"
 node tools/check-file-size.mjs
