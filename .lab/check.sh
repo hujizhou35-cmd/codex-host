@@ -12,9 +12,34 @@ set -euo pipefail
   printf '%s\n' "$PWD" > .lab/snapshot-dir
     test "$(git hash-object package-lock.json)" = "3ee5ad05bf5b16005e288820f99da309a823634c" && echo "Verified 3ee5ad05bf5b16005e288820f99da309a823634c package-lock.json" || exit 1
     test "$(git hash-object scripts/apply-dependency-patches.mjs)" = "f6517a2e1f1f930ec475f3236ec0211b0bb345d8" && echo "Verified f6517a2e1f1f930ec475f3236ec0211b0bb345d8 scripts/apply-dependency-patches.mjs" || exit 1
-    test "$(git hash-object packages/host-runtime/src/thread-handoff.ts)" = "e6673c57057b8c3839585dc606f48cb610616489" && echo "Verified e6673c57057b8c3839585dc606f48cb610616489 packages/host-runtime/src/thread-handoff.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/test/thread-handoff.test.ts)" = "26315de29a838b46a7cbe312417a7bbc0bc4d282" && echo "Verified 26315de29a838b46a7cbe312417a7bbc0bc4d282 packages/host-runtime/test/thread-handoff.test.ts" || exit 1
-    test "$(git hash-object packages/host-runtime/src/thread-handoff-executor.ts)" = "529f5a8fdc49815090fe9cf0e2b379a6313376bc" && echo "Verified 529f5a8fdc49815090fe9cf0e2b379a6313376bc packages/host-runtime/src/thread-handoff-executor.ts" || exit 1
+    test "$(git hash-object crates/platform/src/process.rs)" = "5480dcbe7e4e1a2283158397edbf0a9fb65d6f94" && echo "Verified 5480dcbe7e4e1a2283158397edbf0a9fb65d6f94 crates/platform/src/process.rs" || exit 1
+    test "$(git hash-object crates/platform/src/windows_process.rs)" = "6d4084022583e33db0661845cdea408318db5a29" && echo "Verified 6d4084022583e33db0661845cdea408318db5a29 crates/platform/src/windows_process.rs" || exit 1
+    test "$(git hash-object crates/platform/src/windows_desktop.rs)" = "e4294e13c12df3e49f0b966cb71798438aed0b35" && echo "Verified e4294e13c12df3e49f0b966cb71798438aed0b35 crates/platform/src/windows_desktop.rs" || exit 1
+    test "$(git hash-object crates/platform/Cargo.toml)" = "a572cb3d04cb7e6e88e8ac30d1cf195bd8b9b8ee" && echo "Verified a572cb3d04cb7e6e88e8ac30d1cf195bd8b9b8ee crates/platform/Cargo.toml" || exit 1
+    test "$(git hash-object crates/platform/src/lib.rs)" = "e51e16a0e93d2e4e7fec0476ed374d2de722b188" && echo "Verified e51e16a0e93d2e4e7fec0476ed374d2de722b188 crates/platform/src/lib.rs" || exit 1
+    test "$(git hash-object crates/platform/src/process_store_desktop.rs)" = "1ee8b68e4a121ad584212ed728526cde80219f62" && echo "Verified 1ee8b68e4a121ad584212ed728526cde80219f62 crates/platform/src/process_store_desktop.rs" || exit 1
+  snapshot="$PWD"
+  lab="$PWD/.lab"
+  (
+    cd "$snapshot"
+    rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy --no-self-update
+    rustc --version --verbose
+    rustc --version | grep -q '^rustc 1\.97\.1 '
+    target=$(rustc -vV | sed -n 's/^host: //p')
+    case "$target" in
+      x86_64-pc-windows-msvc|x86_64-unknown-linux-gnu) ;;
+      *) echo "Unexpected platform"; exit 1;;
+    esac
+    tool=$(rustup which rustc)
+    if [[ "$RUNNER_OS" == Windows ]]; then
+      tool=$(cygpath -u "$tool")
+      export CARGO_HOME="$(cygpath -w "$lab/cargo-home")"
+    else
+      export CARGO_HOME="$lab/cargo-home"
+    fi
+    dirname "$tool" > "$lab/bin-dir"
+    cargo fetch --locked --target "$target" --quiet
+  )
 if [[ "$RUNNER_OS" == Linux ]]; then
   # No external network (even for child programs) while building or testing.
   exec sudo unshare --net -- bash -c 'set -eu; ip link set lo up; exec setpriv --reuid="$1" --regid="$2" --clear-groups env -i PATH="$3" HOME="$4" TMPDIR="$4" CI=true RUNNER_OS=Linux bash .lab/offline.sh' lab "$(id -u)" "$(id -g)" "$PATH" "$(mktemp -d)"
