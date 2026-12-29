@@ -1,0 +1,20 @@
+{
+  "id": "desktop06",
+  "root": "3ee5ad05bf5b16005e288820f99da309a823634c",
+  "shell": "e71f16744a58213a585aa9d819bc0f4608520eb0",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "modules": {
+    "apps/web-ui/packages/client/ui-chat/src/client/chat/read-only-row-index.ts": "3daa57a3267696e73476a0a347346401361f7f46",
+    "apps/web-ui/packages/client/ui-chat/src/client/chat/use-read-only-virtualizer.ts": "373fc8cf6ecc6d6bdfadd0ae14420062626106c9",
+    "apps/web-ui/packages/client/ui-chat/src/client/chat/virtual-rows.ts": "d2b06186527fd9aaed2bd54fd4397d008759e8d3"
+  },
+  "scope": "Original virtualizer, stationary synthetic viewport. Short move to index 9 and back versus last index and back. Capture only local test tab. Decode in memory, retain frame counts, marker times and hashes.",
+  "seed": 30917,
+  "lengths": [
+    1500
+  ],
+  "pairs": 12,
+  "sequence": "Alternate conditions by pair, fresh browser for each. One warmup pair, twelve formal pairs per platform, 5 lists with 6 jumps each.",
+  "criteria": "All targets visible twice, correct row text and ordering, expected travel, successful green and white controls twice. Observe >=27 marked jumps per process. Require at least one full strip in each observed jump. Count jumps with a white strip (80 samples across 2 columns) and whether a later full strip follows. Marker identifies command, first, and subsequent animation callbacks, not wall time on a monitor.",
+  "source": "d81c68ac25dd5a271563887824222437d86d224c"
+}
