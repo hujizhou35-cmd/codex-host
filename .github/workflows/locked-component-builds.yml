@@ -1,26 +1,35 @@
-name: Bounded record checks
+name: Local stream and record checks
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/shapes01.json']
+    paths: ['tools/component-checks/requests/shapes02.json']
 permissions:
   contents: read
 concurrency:
-  group: component-records-01-20261229
+  group: component-records-02-20261229
   cancel-in-progress: false
 jobs:
   check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(core): verify bounded histories and display contracts across input sizes'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(core): validate stream lifetimes and finish local record checks'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 9
+    timeout-minutes: 18
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 8
       matrix:
         os: [windows-2025, ubuntu-24.04]
-        sample: [find, cache, retain, calendar, prompt]
+        sample: [calendar, streams]
+        include:
+          - os: windows-2025
+            sample: find
+          - os: windows-2025
+            sample: cache
+          - os: windows-2025
+            sample: retain
+          - os: windows-2025
+            sample: prompt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -44,9 +53,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/shapes01.json
+          file=tools/component-checks/requests/shapes02.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
-          python -I -u tools/component-checks/shape.py '${{ matrix.sample }}'
+          python -I -u tools/component-checks/lifetime.py '${{ matrix.sample }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

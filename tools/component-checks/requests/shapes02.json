@@ -1,0 +1,54 @@
+{
+  "id": "shapes02",
+  "source": "258f5c804ff9f31ddce4daa9cfd39ce809f6725d",
+  "node": "22.22.0",
+  "sets": [
+    "find",
+    "cache",
+    "retain",
+    "calendar",
+    "prompt",
+    "streams"
+  ],
+  "modules": {
+    "find": [
+      "packages/host-runtime/src/external-thread-search.ts",
+      "1a523c90aa4cb52a2ec5ba830a9e52ad4b815664",
+      "843ba2931e761237ad802162b4b33e2456050e880b525cf5909a25edd0f99fa6"
+    ],
+    "cache": [
+      "packages/host-runtime/src/cold-history-cache.ts",
+      "c69a71ca01584fe98077b5cb9b0c5223e2622ca0",
+      "dc03ec9f300e5a6393e1a8bfe0ef438cd8f635db4155d80b6f52121af5377576"
+    ],
+    "retain": [
+      "apps/web-ui/packages/spill/spill-policy/src/retention.ts",
+      "c96f15d9f27371f23a72024337eb60af3fb246fe",
+      "5c85b1190fa59c558e57a58a6eef9bbc64c240860b47577163e36ef1861d0d3f"
+    ],
+    "calendar": [
+      "packages/host-runtime/src/usage-statistics-calendar.ts",
+      "ba5b700f2afeae51f9ecd4d0e8de36bdffdc4940",
+      "c944612216314f3fb57e209fbc1368dc34a4116442cf16ae8f182e124180c7d6"
+    ],
+    "prompt": [
+      "packages/protocol-core/src/codex-approval.ts",
+      "97530d1fc27eb769d3ceaaced6bd37808d87086e",
+      "206bdd35e729dbadfcb2cd1bdf450b7500c2e991bfb5fed1b193d430e16c9bd3"
+    ],
+    "summary": [
+      "packages/protocol-core/src/context-compaction-projection.ts",
+      "970fa1aab3dba3ceb447211e846f3645405a4abb",
+      "9d2cb4d8c74f1bfe8f9d7a7dae8055868736982eaddca54d48e06568e39e9461"
+    ],
+    "streams": [
+      "apps/web-ui/packages/api/gateway/src/client/stream-heartbeat.ts",
+      "71a5d33802ba18d65fc168035efd681511f40716",
+      "131eb660eb17bf3c92908ec95e1d4cd35ae2d85378386341af65507dd647fd86"
+    ]
+  },
+  "reps": 12,
+  "seed": 45081,
+  "order": "Alternate conditions within each pair after one excluded warmup pair. A new process only reads the test directory. Do not use any actual service.",
+  "scope": "Original code with synthetic in-memory inputs only. Verify returned search pages at 20 and 200 items, eviction at 500 and 1500 turns for fifteen keys, UTF-8 content bounds across 32 and 1024 parts, calendar hits at different minute intervals, and local approval projection with either two or three choices. Preserve failures and check counts. CPU and elapsed times apply to the measured calls only. Use unique calendar days for the date oracle. Validate real default idle intervals, matching replies, isolated failure and cleanup with five or fifteen synthetic stream callback pairs. No real sockets. Repeat only incomplete checks."
+}
