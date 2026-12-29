@@ -15,11 +15,11 @@ env.update(HOME=str(tmp),USERPROFILE=str(tmp),TMPDIR=str(tmp),TMP=str(tmp),TEMP=
 def run(name,args,cwd=work,limit=720):
     start=time.monotonic()
     print("Start",name,flush=True)
-    q=subprocess.run(args,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=limit)
+    q=subprocess.run(args,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=limit)
     text=q.stdout.decode("utf-8","replace")
     results["steps"][name]=dict(ms=round((time.monotonic()-start)*1000),status=q.returncode)
     if q.returncode:
-        for line in text.splitlines()[-22:]:print("Build detail",line[:350].replace(str(tmp),"<temporary>"))
+        for line in (text+"\n"+q.stderr.decode("utf-8","replace")).splitlines()[-22:]:print("Build detail",line[:350].replace(str(tmp),"<temporary>"))
         raise RuntimeError(name)
     return text.strip()
 def sha(p):
@@ -62,13 +62,14 @@ try:
         run("web",["node","--max-old-space-size=6144","--import","tsx","apps/web-ui/scripts/build.ts"],limit=1100)
         measure("web",work/"apps/web-ui/apps/web/dist")
     else:
-        results["rust"]=run("compiler",["rustc","--version"])
+        results["rust"]=run("compiler",["rustc","--version"]).splitlines()[-1]
         assert results["rust"].startswith("rustc 1.97.1 ")
         run("fetch",["cargo","fetch","--locked"])
         data=json.loads(run("metadata",["cargo","metadata","--format-version","1","--frozen"]))
         deps=sorted([[q["name"],q["version"],q.get("license"),bool(q.get("license_file"))] for q in data["packages"] if q.get("source")])
         (out/"crates.json").write_text(json.dumps(deps),encoding="utf8")
         print("CRATE_COUNT",len(deps))
+        for i in range(0,len(deps),50): print("CRATE_ROWS",json.dumps(deps[i:i+50],separators=(",",":")))
         run("build",["cargo","build","--frozen","--release"],limit=1500)
         for q in data["packages"]:
             if q["id"] not in data["workspace_default_members"]:continue

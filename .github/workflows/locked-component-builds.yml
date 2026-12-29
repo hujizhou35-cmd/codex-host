@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: component-builds-a-20261229
+  group: component-builds-rust-20261229
   cancel-in-progress: false
 jobs:
   build:
@@ -16,11 +16,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 3
       matrix:
         source: ['59e1825777b667fdde9ad5e72e0d0b82ae32bfa3','258f5c804ff9f31ddce4daa9cfd39ce809f6725d']
         os: [windows-2025, ubuntu-24.04]
-        kind: [js, rust]
+        kind: [rust]
         exclude:
           - source: '59e1825777b667fdde9ad5e72e0d0b82ae32bfa3'
             os: ubuntu-24.04
@@ -51,8 +51,8 @@ jobs:
           KIND: ${{ matrix.kind }}
         run: |
           set -eu
-          test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- tools/component-checks/requests/build01.json)" = tools/component-checks/requests/build01.json
-          cmp tools/component-checks/builds.json tools/component-checks/requests/build01.json
+          test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- tools/component-checks/requests/build02.json)" = tools/component-checks/requests/build02.json
+          cmp tools/component-checks/builds.json tools/component-checks/requests/build02.json
           python -I -u tools/component-checks/build.py "$SOURCE" "$KIND"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
@@ -76,7 +76,7 @@ jobs:
           python3 -I - <<'PY'
           import json,pathlib
           rows=[json.loads(p.read_text()) for p in pathlib.Path('reports').glob("*/report.json")]
-          print("Received",len(rows),"of 6")
+          print("Received",len(rows),"of 3")
           for r in rows: print(r["key"],r["success"],r["kind"],r["source"])
-          assert len({r["key"] for r in rows})==6 and all(r["success"] for r in rows)
+          assert len({r["key"] for r in rows})==3 and all(r["success"] for r in rows)
           PY
