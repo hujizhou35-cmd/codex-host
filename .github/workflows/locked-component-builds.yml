@@ -1,18 +1,18 @@
-name: Summary rendering and release contents
+name: Window state and recovery checks
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/compatible13.json']
+    paths: ['tools/component-checks/requests/compatible14.json']
 permissions:
   contents: read
 concurrency:
-  group: component-contracts-13-20261230
+  group: component-contracts-14-20261230
   cancel-in-progress: false
 jobs:
   check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): check summary rendering and release contents'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): cover window visibility and recovery events'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 19
     strategy:
@@ -39,11 +39,11 @@ jobs:
         with:
           node-version: '22.22.0'
           package-manager-cache: false
-      - name: Check isolated usage and report contracts
+      - name: Check isolated window and recovery contracts
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/compatible13.json
+          file=tools/component-checks/requests/compatible14.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
           python -I -u tools/component-checks/changed-contracts.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -51,38 +51,5 @@ jobs:
         with:
           name: contracts-${{ matrix.os }}
           path: report/
-          retention-days: 2
-          if-no-files-found: error
-  inspect:
-    if: >-
-      github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): check summary rendering and release contents'
-    runs-on: windows-2025
-    timeout-minutes: 9
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        item: ['0681-windows']
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          show-progress: false
-          fetch-depth: 2
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /tools/component-checks/
-      - name: Verify the installer, use a new empty directory and inventory files without launching the app
-        shell: bash
-        run: |
-          set -euo pipefail
-          file=tools/component-checks/requests/compatible13.json
-          test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
-          python -I -u tools/component-checks/release-check.py '${{ matrix.item }}'
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
-        with:
-          name: record-${{ matrix.item }}
-          path: release-info/record.json
           retention-days: 2
           if-no-files-found: error

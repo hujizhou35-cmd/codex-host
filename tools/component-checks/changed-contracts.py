@@ -1,7 +1,7 @@
 """Locked builds only, no package publication or application startup."""
 import hashlib,json,os,sys,time,tempfile,subprocess,platform,pathlib,shutil
 from pathlib import Path
-plan=json.loads(Path("tools/component-checks/requests/compatible13.json").read_bytes())
+plan=json.loads(Path("tools/component-checks/requests/compatible14.json").read_bytes())
 base=plan["source"]
 kind="js"
 assert base=="af606630ade3e7fb38fd7c6091db9a458228cbb6"

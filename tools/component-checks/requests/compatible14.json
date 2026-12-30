@@ -1,0 +1,26 @@
+{
+  "source": "af606630ade3e7fb38fd7c6091db9a458228cbb6",
+  "id": "compatible14",
+  "root": "1b795e3f81f5190b06ff673d5fd7894ad29780be",
+  "shell": "603b486c04c9e5c9d30623a03d6fb220bab3fd9d",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "config": "43278b93f409a3439cbc11c5072e92679d09c6fe",
+  "files": [
+    "apps/web-ui/packages/client/ui-codexhost/test/plugin-page-switch.test.ts",
+    "apps/web-ui/packages/client/ui-codexhost/test/schedule-header-visibility.test.ts",
+    "apps/web-ui/packages/client/web/test/window-visibility.test.ts",
+    "packages/desktop-control/test/production-controller-remote-recovery.test.ts",
+    "packages/desktop-control/test/renderer-remote-recovery.test.ts",
+    "packages/host-runtime/test/shared-thread-native-offline.test.ts"
+  ],
+  "inputs": [
+    "a3654c90f9e76144b58022bb50598065b446dfc2",
+    "1621da8bf64b82110a99b828f4e57d2aa4e9d92c",
+    "4148a25fcbc7e57d6563151435678c185f9fef20",
+    "5cedf794ec07e17c6538920f8048c02aa2c43878",
+    "3540c7541192ecc3055ee7fc3a2f56a15c66fda2",
+    "40dd5b69ce21e31271e3972acf6396eb83c72e06"
+  ],
+  "scope": "Visibility changes, scheduling hints, offline routing and connection recovery with mock services. No external access or application sessions.",
+  "constraints": "Offline test guards, public numeric summaries only. All listed assertions must pass."
+}
