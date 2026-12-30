@@ -1,0 +1,11 @@
+{
+  "id": "release07",
+  "items": {
+    "0681-windows": {
+      "tag": "v0.68.1",
+      "file": "codexhost-0.68.1-windows-x64.exe",
+      "sha256": "4e68774c217b19974c0def48c7a197769315bfd3ae49a5126d96267879bcfb72",
+      "size": 177972919
+    }
+  }
+}

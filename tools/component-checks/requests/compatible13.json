@@ -1,0 +1,28 @@
+{
+  "source": "af606630ade3e7fb38fd7c6091db9a458228cbb6",
+  "id": "compatible13",
+  "root": "1b795e3f81f5190b06ff673d5fd7894ad29780be",
+  "shell": "603b486c04c9e5c9d30623a03d6fb220bab3fd9d",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "config": "43278b93f409a3439cbc11c5072e92679d09c6fe",
+  "files": [
+    "packages/host-runtime/test/annual-report.test.ts",
+    "packages/host-runtime/test/usage-statistics-sources.test.ts",
+    "packages/host-runtime/test/usage-statistics-timezone.test.ts",
+    "packages/renderer-extension/test/console/annual-report.test.ts",
+    "packages/renderer-extension/test/renderer-usage-statistics-source.test.ts",
+    "packages/renderer-extension/test/web-usage-statistics-source.test.ts",
+    "packages/shared-contracts/test/annual-report.test.ts"
+  ],
+  "inputs": [
+    "c40b9d9ad8361423ba9a05892b5e532cfc85aefc",
+    "fbe982477be022080b46ac0205a0e69419efe0b8",
+    "19dbec59dbbf7a10643717358fc7b639b72d17e5",
+    "3f20ba61e509335360b8ac6b5a015c6f39c78b21",
+    "4bcfcc4ed713d9a014830a0c69812f9e60120837",
+    "292887056bec2b5186acf58d4569772e7a835e24",
+    "0e6b9b7f8c11927bee9dbb7132c99f2ca2b1aea7"
+  ],
+  "scope": "Check annual summaries and usage source contracts with isolated fake records and mocked data sources. No external accounts or application sessions.",
+  "constraints": "Offline test guards, public numeric summaries only. All listed assertions must pass."
+}

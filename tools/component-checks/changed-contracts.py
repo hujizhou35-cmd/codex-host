@@ -1,10 +1,10 @@
 """Locked builds only, no package publication or application startup."""
 import hashlib,json,os,sys,time,tempfile,subprocess,platform,pathlib,shutil
 from pathlib import Path
-plan=json.loads(Path("tools/component-checks/requests/compatible12.json").read_bytes())
+plan=json.loads(Path("tools/component-checks/requests/compatible13.json").read_bytes())
 base=plan["source"]
 kind="js"
-assert base=="8eaf437a8d566eefe60fc27d0edd4c9bff8e072a"
+assert base=="af606630ade3e7fb38fd7c6091db9a458228cbb6"
 assert os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and os.environ.get("GITHUB_REPOSITORY")=="hujizhou35-cmd/codex-host"
 work=Path("product").resolve()
 out=Path("report")

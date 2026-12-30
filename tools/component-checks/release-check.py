@@ -7,15 +7,15 @@ from urllib.error import URLError
 
 root=Path("tools/component-checks")
 key=sys.argv[1]
-plan=json.loads((root/"requests/release06.json").read_bytes())
+plan=json.loads((root/"requests/release07.json").read_bytes())
 v=plan["items"][key]
 fname=v["file"]
-assert v["tag"] == "v0.68.0" and fname in ["codexhost-"+v["tag"][1:]+"-"+suffix for suffix in ("windows-x64.exe","linux-x64.tar.gz","android.apk")]
+assert v["tag"] == "v0.68.1" and fname in ["codexhost-"+v["tag"][1:]+"-"+suffix for suffix in ("windows-x64.exe","linux-x64.tar.gz","android.apk")]
 assert re.fullmatch("[0-9a-f]{64}",v["sha256"]) and 0<v["size"]<=250000000
 assert os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted"
 assert os.name=="nt" and os.environ.get("GITHUB_REPOSITORY")=="hujizhou35-cmd/codex-host"
-assert key == "0680-windows" and fname.endswith("-windows-x64.exe")
-assert plan["id"]=="release06"
+assert key == "0681-windows" and fname.endswith("-windows-x64.exe")
+assert plan["id"]=="release07"
 url="https://github.com/BytePioneer-AI/codex-host/releases/download/"+v["tag"]+"/"+fname
 class Safe(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):

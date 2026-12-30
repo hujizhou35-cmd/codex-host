@@ -1,18 +1,18 @@
-name: Queue and release checks
+name: Summary rendering and release contents
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/compatible12.json']
+    paths: ['tools/component-checks/requests/compatible13.json']
 permissions:
   contents: read
 concurrency:
-  group: component-contracts-12-20261230
+  group: component-contracts-13-20261230
   cancel-in-progress: false
 jobs:
   check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): check queue changes and Windows release layout'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): check summary rendering and release contents'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 19
     strategy:
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BytePioneer-AI/codex-host
-          ref: 8eaf437a8d566eefe60fc27d0edd4c9bff8e072a
+          ref: af606630ade3e7fb38fd7c6091db9a458228cbb6
           path: product
           persist-credentials: false
           show-progress: false
@@ -39,11 +39,11 @@ jobs:
         with:
           node-version: '22.22.0'
           package-manager-cache: false
-      - name: Check isolated queue and projection contracts
+      - name: Check isolated usage and report contracts
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/compatible12.json
+          file=tools/component-checks/requests/compatible13.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
           python -I -u tools/component-checks/changed-contracts.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -56,14 +56,14 @@ jobs:
   inspect:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): check queue changes and Windows release layout'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): check summary rendering and release contents'
     runs-on: windows-2025
     timeout-minutes: 9
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        item: ['0680-windows']
+        item: ['0681-windows']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/compatible12.json
+          file=tools/component-checks/requests/compatible13.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
           python -I -u tools/component-checks/release-check.py '${{ matrix.item }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
