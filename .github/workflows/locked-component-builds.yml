@@ -1,26 +1,25 @@
-name: Local path and status checks
+name: Queue and release checks
 on:
   push:
     branches: ['bench/component-audit-20261229-a']
-    paths: ['tools/component-checks/requests/lifecycle02.json']
+    paths: ['tools/component-checks/requests/compatible12.json']
 permissions:
   contents: read
 concurrency:
-  group: component-lifecycle-02-20261230
+  group: component-contracts-12-20261230
   cancel-in-progress: false
 jobs:
   check:
     if: >-
       github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
-      github.run_attempt == 1 && github.event.head_commit.message == 'test(core): use canonical directory identity for the Windows project scan'
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): check queue changes and Windows release layout'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 9
+    timeout-minutes: 19
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
-        os: [windows-2025]
-        sample: [folders]
+        os: [windows-2025, ubuntu-24.04]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BytePioneer-AI/codex-host
-          ref: 258f5c804ff9f31ddce4daa9cfd39ce809f6725d
+          ref: 8eaf437a8d566eefe60fc27d0edd4c9bff8e072a
           path: product
           persist-credentials: false
           show-progress: false
@@ -40,17 +39,50 @@ jobs:
         with:
           node-version: '22.22.0'
           package-manager-cache: false
-      - name: Check local path and status semantics in clean processes
+      - name: Check isolated queue and projection contracts
         shell: bash
         run: |
           set -euo pipefail
-          file=tools/component-checks/requests/lifecycle02.json
+          file=tools/component-checks/requests/compatible12.json
           test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
-          python -I -u tools/component-checks/local-lifecycle.py '${{ matrix.sample }}'
+          python -I -u tools/component-checks/changed-contracts.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: records-${{ matrix.os }}-${{ matrix.sample }}
-          path: proof/
+          name: contracts-${{ matrix.os }}
+          path: report/
+          retention-days: 2
+          if-no-files-found: error
+  inspect:
+    if: >-
+      github.repository == 'hujizhou35-cmd/codex-host' && github.actor == 'hujizhou35-cmd' &&
+      github.run_attempt == 1 && github.event.head_commit.message == 'test(components): check queue changes and Windows release layout'
+    runs-on: windows-2025
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        item: ['0680-windows']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          show-progress: false
+          fetch-depth: 2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /tools/component-checks/
+      - name: Verify the installer, use a new empty directory and inventory files without launching the app
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=tools/component-checks/requests/compatible12.json
+          test "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- "$file")" = "$file"
+          python -I -u tools/component-checks/release-check.py '${{ matrix.item }}'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: record-${{ matrix.item }}
+          path: release-info/record.json
           retention-days: 2
           if-no-files-found: error

@@ -1,0 +1,11 @@
+{
+  "id": "release06",
+  "items": {
+    "0680-windows": {
+      "tag": "v0.68.0",
+      "file": "codexhost-0.68.0-windows-x64.exe",
+      "sha256": "24ae6ee477021c2339c94f02d7a308aa54f24750618c895b0dd5c3ae6f45f782",
+      "size": 176092275
+    }
+  }
+}

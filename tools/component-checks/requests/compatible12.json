@@ -1,0 +1,34 @@
+{
+  "source": "8eaf437a8d566eefe60fc27d0edd4c9bff8e072a",
+  "id": "compatible12",
+  "root": "15ec36ee4f54f6e1b545772b181b8af65c596353",
+  "shell": "ab5cfe3da8e2809b5d6725467f003743d98f3ce4",
+  "patch": "34e82869590463dd77592bd9c96ae847eac047cd",
+  "config": "43278b93f409a3439cbc11c5072e92679d09c6fe",
+  "files": [
+    "packages/host-runtime/test/app-server-host.external-queue.test.ts",
+    "packages/host-runtime/test/group-turn-text.test.ts",
+    "packages/shared-contracts/test/browser-annotation.test.ts",
+    "packages/protocol-core/test/codex-ui-projector-detached.test.ts",
+    "packages/harness-broker/test/validation-background.test.ts",
+    "packages/host-runtime/test/sidebar-browser-prompt.test.ts",
+    "packages/host-runtime/test/app-server-host.background-terminals.test.ts",
+    "apps/web-ui/packages/client/web/test/post-mount-recovery.test.ts",
+    "packages/mapping-store/test/injected-text.test.ts",
+    "packages/mapping-store/test/forward-compatibility.test.ts"
+  ],
+  "inputs": [
+    "19447901ed1de579725b809f48729eee55ab9289",
+    "4580f1fc834bc0b1930325d4c7c75118ff31eb23",
+    "f3f11e02195baec8feea7d2babb2fc6b850fc8b1",
+    "2bf57008ddd22b27e916f2de67880e09a7d4e4c8",
+    "d5932fe9b90ffbda03f57dae5a3f9028d1085507",
+    "e5871aa8b6cfc8f21a0d2a44e930b13a031fbbdf",
+    "fd152c087c7627c0b3919dcd03e81c9f6ff69cc5",
+    "d50b86f6eeb3c81f31be84592f1e88ee36fc36e6",
+    "6cd8d943794dfbf9f2e504a270f2eff0a8e84001",
+    "162e4c6609ec6976c215f163165fb10a6f97dea5"
+  ],
+  "scope": "Offline contracts for changed host queues, text projection and annotations. Only test fixtures.",
+  "constraints": "Offline test guards, public numeric summaries only. All listed assertions must pass."
+}
